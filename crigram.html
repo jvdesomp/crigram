@@ -642,9 +642,10 @@ function propagate(st, W, H, rows, cols) {
 }
 // ---------- tip search (for the estimated solving time) ----------
 // Solves like a player who follows the bulb's tips: each step takes the tip the game would give (easiestLine) and fills
-// the cells it proves. Search = sum over the tips of (rows + columns) / lines that give a tip at that moment (lines that
-// reveal a cell to fill, if any). Runs on its own puzzle and grid, then puts the current ones back. A line that did not
-// change keeps its explanation, which makes this about ten times faster than explaining every line again at every step.
+// the cells it proves. Fill tips = the tips that color a cell (the time estimate counts only these). Search = sum over
+// the tips of (rows + columns) / lines that give a tip at that moment (lines that reveal a cell to fill, if any).
+// Runs on its own puzzle and grid, then puts the current ones back. A line that did not change keeps its explanation,
+// which makes this about ten times faster than explaining every line again at every step.
 function tipSearch(W, H, rows, cols) {
   const keep = [cur, cells];
   cur = { width: W, height: H, rows, cols };
@@ -652,7 +653,7 @@ function tipSearch(W, H, rows, cols) {
   try {
     const known = new Array(W + H), cellSearch = new Float32Array(W * H).fill(-1);
     const explain = idx => (known[idx] !== undefined ? known[idx] : (known[idx] = explainLine(idx)));
-    let search = 0, steps = 0;
+    let search = 0, steps = 0, fillTips = 0;
     for (;;) {
       let useful = 0, fill = 0;
       for (let idx = 0; idx < W + H; idx++) { const ex = explain(idx); if (ex) { useful++; if (ex.fills) fill++; } }
@@ -660,26 +661,28 @@ function tipSearch(W, H, rows, cols) {
       if (!best) break;
       const cost = (W + H) / (fill || useful);
       search += cost; steps++;
+      if (best.fills) fillTips++;
       known[best.idx] = undefined;
       for (const [x, val] of best.set) {
         const i = best.at[x];
         if (cells[i] === 0) { cells[i] = val ? 1 : 2; cellSearch[i] = cost; known[best.idx < H ? H + x : x] = undefined; }
       }
     }
-    return { search, steps, cellSearch, solved: !cells.includes(0) };
+    return { search, steps, fillTips, cellSearch, solved: !cells.includes(0) };
   } finally {
     [cur, cells] = keep;
   }
 }
 // ---------- estimated solving time ----------
-// Tips model since 3 November 2026 (backlog #13; shadow-tested in the dashboard from 25 October 2026): fitted (least squares,
-// no intercept) on the median of the exact solve minutes of puzzles 1 to 7 (barcodes 3.5, DC vaccine 7.5, CRIG walk 12.5,
-// Dag tegen Kanker 5.5, EV cargo 5.5, 10 years of CRIG 12, patient-reported outcomes 3 min; 28 to 148 solves each).
-// Leave-one-out error 1.5 min. The previous model (0.033 min per line searched for the line with the most new cells
-// + 0.29 min per bit, refitted 18 October 2026) missed by 2.8 min and gave 10 years of CRIG 7.6 min instead of 12.
-// Same block in the game, the maker and the dashboard.
-const TIME_PER_LINE = 0.0083;   // minutes per row or column a player looks at before finding one where a tip applies
-const TIME_PER_BIT = 0.21;      // minutes per bit of reasoning in rows that still allow several fillings
+// Fill-tips model since 28 November 2026 (backlog #55): fitted (least squares, no intercept) on the median of the exact
+// solve minutes of the 10 released puzzles (barcodes 3.5, DC vaccine 7.5, CRIG walk 12.5, Dag tegen Kanker 5.5, EV cargo 5.5,
+// 10 years of CRIG 11.5, patient-reported outcomes 2.5, double attack 6.5, living biobank 6, tiny bombs 3.5 min; 45 to 186
+// solves each). Only the tips that color a cell take time: a player ticks off empty rows and columns and finished lines in
+// passing (blank cells are not needed to win). Leave-one-out error 1.9 min, 8 of the 10 levels right. The tips model before
+// it (0.0083 min per line looked at + 0.21 min per bit, 3 November 2026) gave living biobank 14.7 min instead of 6, and
+// refitted it missed by 3.5 min. Same block in the game, the maker and the dashboard.
+const TIME_PER_FILL_TIP = 0.11;   // minutes per tip that colors a cell: finding its line and filling it in
+const TIME_PER_BIT = 0.26;        // minutes per bit of reasoning in rows that still allow several fillings
 const DIFFICULTY_LEVELS = [[5, "easy", 1], [10, "medium", 2], [20, "hard", 3], [Infinity, "expert", 4]];
 function estimateDifficulty(W, H, rows, cols) {
   const lineOf = (st, idx) => {
@@ -690,8 +693,8 @@ function estimateDifficulty(W, H, rows, cols) {
   };
   const cell = (idx, x) => (idx < H ? idx * W + x : x * W + idx - H);
   const clue = idx => (idx < H ? rows[idx] : cols[idx - H]);
-  // 1. search: a player follows the tips; when only few lines give a tip, finding one means looking at many
-  const { search, steps, cellSearch, solved } = tipSearch(W, H, rows, cols);
+  // 1. tips: a player follows the tips; only the tips that color a cell take time
+  const { search, steps, fillTips, cellSearch, solved } = tipSearch(W, H, rows, cols);
   // 2. reasoning: a player takes the line with the fewest possible fillings; a line with k fillings costs log2(k) bits
   //    (a line that did not change keeps its result)
   const st = new Int8Array(W * H).fill(-1), known = new Array(W + H);
@@ -718,9 +721,9 @@ function estimateDifficulty(W, H, rows, cols) {
     }
     known[best.idx] = null;
   }
-  const minutes = TIME_PER_LINE * search + TIME_PER_BIT * bits;
+  const minutes = TIME_PER_FILL_TIP * fillTips + TIME_PER_BIT * bits;
   const [, label, stars] = DIFFICULTY_LEVELS.find(l => minutes < l[0]);
-  return { minutes, label, stars, search, bits, steps, cellSearch, solved };
+  return { minutes, label, stars, search, bits, steps, fillTips, cellSearch, solved };
 }
 
 function solveAll(W, H, rows, cols, limit) {

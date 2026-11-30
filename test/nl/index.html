@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CRIGram</title>
+<meta name="description" content="Een gratis wekelijkse beeldpuzzel, gemaakt van onderzoeksfiguren van het Cancer Research Institute Ghent. Vul het rooster stukje voor stukje in en ontdek de wetenschap erachter.">
+<!-- Dutch link preview (Facebook, LinkedIn, WhatsApp, …): share this address for a Dutch card, https://jvdesomp.github.io/crigram/nl/
+     image made by maker/make-share-image.py <folder> nl; the English tags are in ../index.html and ../crigram.html -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CRIGram">
+<meta property="og:locale" content="nl_BE">
+<meta property="og:url" content="https://jvdesomp.github.io/crigram/nl/">
+<meta property="og:title" content="CRIGram: stukje voor stukje onze wetenschap bijeenpuzzelen">
+<meta property="og:description" content="Een gratis wekelijkse beeldpuzzel, gemaakt van onderzoeksfiguren van het Cancer Research Institute Ghent. Vul het rooster stukje voor stukje in en ontdek de wetenschap erachter.">
+<meta property="og:image" content="https://jvdesomp.github.io/crigram/share-image-nl.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="CRIGram-logo: een C getekend in gekleurde roostervakjes">
+<meta name="twitter:card" content="summary_large_image">
+<!-- forwards to the game in Dutch and keeps a puzzle link (?p=…) and campaign tags (?utm_campaign=…); the real referrer
+     (Facebook, LinkedIn, …) is passed on for the visitor count, as in ../index.html. No meta refresh on purpose:
+     link preview robots follow it and would then show the English card of crigram.html -->
+<script>
+try { sessionStorage.setItem("crigram.ref", document.referrer); } catch (e) { /* ignore */ }
+const q = new URLSearchParams(location.search); q.set("lang", "nl");
+location.replace("../crigram.html?" + q.toString() + location.hash);
+</script>
+</head>
+<body>
+<p><a href="../crigram.html?lang=nl">Open CRIGram</a></p>
+</body>
+</html>

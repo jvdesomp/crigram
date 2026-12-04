@@ -231,6 +231,15 @@
   .install-ico { flex: none; width: 30px; height: 30px; color: var(--blue); }
   .install-ico svg { width: 100%; height: 100%; }
   .install-note { color: var(--muted); font-size: 14px; }
+  /* the sheet after a solve: install and weekly reminder as rows, the donate ask as a quiet last line */
+  .nudge-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+  .nudge-row:not([hidden]) ~ .nudge-row:not([hidden]) { border-top: 1px solid var(--line); }
+  .nudge-row > div { flex: 1; font-size: 15px; }
+  .nudge-row > div span { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .nudge-row .btn { flex: none; white-space: nowrap; }
+  .nudge-donate { margin: 8px 0 0; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; text-align: center; }
+  .nudge-donate a { color: var(--blue); text-decoration: none; }
+  .sheet .donate-box { margin-top: 8px; }
   .rules li { margin-bottom: 6px; }
   .example { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; }
   .ex-clue { background: var(--clue-bg); border-radius: 4px; padding: 3px 8px; font-weight: 700; font-size: 14px; white-space: nowrap; }
@@ -488,6 +497,31 @@
     </div>
     <p class="sub" style="margin-top:12px" data-t="126">On a Mac, Calendar asks how to subscribe: untick <b>Remove alerts</b> if you want a notification.</p>
     <div class="sheet-close"><button class="link" data-close data-t="98">Close</button></div>
+  </div>
+</div>
+<!-- after a solve, now and then: what this player has not done yet (nudgeShow) -->
+<div class="sheet-bg" id="nudgeBg">
+  <div class="sheet">
+    <h2 id="nudgeTitle"></h2>
+    <div class="sub" id="nudgeSub" data-t="301">A new puzzle comes out every Monday. Make sure you never miss one:</div>
+    <div id="nudgeList">
+      <div class="nudge-row" id="nudgeInstall">
+        <span class="install-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 7.5v7M9 11.5l3 3 3-3M10.5 18.5h3"/></svg></span>
+        <div><b data-t="116">Install CRIGram</b><span id="nudgeInstallText"></span></div>
+        <button class="btn primary slim" id="nudgeInstallBtn" data-t="302">Install</button>
+      </div>
+      <div class="nudge-row" id="nudgeReminder">
+        <span class="install-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4"/></svg></span>
+        <div><b data-t="28">Weekly reminder</b><span data-t="303">In your calendar every Monday at 08:00, when the new puzzle is out.</span></div>
+        <button class="btn primary slim" id="nudgeReminderBtn" data-t="304">Add</button>
+      </div>
+    </div>
+    <p class="nudge-donate" id="nudgeDonateLine"><span data-t="305">Enjoying CRIGram?</span> <a id="nudgeDonateLink" href="#" target="_blank" rel="noopener" data-t="306">Support our cancer research</a></p>
+    <div class="donate-box" id="nudgeDonateBox">
+      <p data-t="24">The puzzle is free, but cancer research is expensive. If you enjoy playing CRIGram, please consider supporting our research (tax deductible in Belgium).</p>
+      <a class="btn donate" id="nudgeDonateBtn" href="#" target="_blank" rel="noopener" data-t="25">♥ Donate</a>
+    </div>
+    <div class="sheet-close"><button class="link" id="nudgeLater" data-close data-t="307">Not now</button></div>
   </div>
 </div>
 <div class="sheet-bg" id="howBg">
@@ -1144,6 +1178,14 @@ nl: {
   297: "Begin",
   298: "Later",
   299: "uitdaging: veel moeilijker dan expert",
+  300: "Je hebt al {n} CRIGrams opgelost!",
+  301: "Elke maandag verschijnt er een nieuwe puzzel. Zo mis je er geen enkele:",
+  302: "Installeer",
+  303: "Elke maandag om 08:00 in je agenda, zodra de nieuwe puzzel er is.",
+  304: "Voeg toe",
+  305: "Speel je graag CRIGram?",
+  306: "Steun ons kankeronderzoek",
+  307: "Nu niet",
 },
 // </texts>
 };
@@ -1491,7 +1533,7 @@ window.addEventListener("popstate", e => {
   const st = e.state && e.state.crigram ? e.state : null;
   restoring = true;
   try {
-    if (!st) { depth = 0; closePuzzle(); if (!applyPendingUpdates()) { renderHome(); showScreen("home"); } return; }
+    if (!st) { depth = 0; closePuzzle(); if (!applyPendingUpdates()) { renderHome(); showScreen("home"); nudgeMaybe(); } return; }
     depth = st.depth || 1;
     if (st.crigram === "album") {
       closePuzzle();
@@ -1661,6 +1703,7 @@ function openReminder() {
 }
 ["remApple", "remGoogle", "remFile"].forEach(id => $(id).addEventListener("click", () => {
   track("reminder", "Weekly reminder added");
+  nudgeNote("reminderAdded");
   setTimeout(() => $("reminderBg").classList.remove("show"), 300);
 }));
 
@@ -1838,6 +1881,7 @@ function afterLoad() {
   markVisit();
   openFromLink();
   loadTogether();
+  nudgeMaybe();
 }
 // someone who has not solved anything yet, while there is a practice puzzle to start with
 function isNewcomer() {
@@ -2006,6 +2050,7 @@ function leavePuzzle() {
   if (applyPendingUpdates()) return;
   renderHome();
   showScreen("home");
+  nudgeMaybe();
 }
 $("backBtn").onclick = leavePuzzle;
 document.addEventListener("visibilitychange", () => {
@@ -2778,6 +2823,7 @@ function recordSolve() {
     [`solved/${cur.id}/hints-${hints === 0 ? "0" : hints === 1 ? "1" : "2-or-more"}`, `Puzzle ${n} hints used${name}`],
     [`solved/${cur.id}/time-${timeBucket(time)}`, `Puzzle ${n} solve time${name}`],
   ], true);
+  nudgeCheck();
 }
 function bumpHints() {
   const prev = progress[cur.id] || {};
@@ -2944,12 +2990,14 @@ function showWin(revisit) {
     <nav class="footer-links">
       ${next >= 0 && !isPractice() ? `<button class="link" id="winNext">${t(66, "Next puzzle")} →</button>` : ""}
       <button class="link" id="reminderLink2">${t(28, "Weekly reminder")}</button>
+      ${$("installBtn").hidden ? "" : `<button class="link" id="installLink2">${t(29, "Install app")}</button>`}
       ${CONFIG.feedbackUrl ? `<a class="link" href="${escapeHtml(feedbackUrl())}" target="_blank" rel="noopener">${t(23, "Feedback")}</a>` : ""}
     </nav>
     <p class="license-note">${licenseLine(s)}</p>`;
   showScreen("result");
   window.scrollTo(0, 0);
-  if ($("winDonate")) $("winDonate").addEventListener("click", () => track("donate", "Donate button clicked (result page)"));
+  if ($("winDonate")) $("winDonate").addEventListener("click", () => { track("donate", "Donate button clicked (result page)"); nudgeNote("donated"); });
+  if ($("installLink2")) $("installLink2").onclick = startInstall;
   // the share image is prepared right away, so the share menu opens instantly on tap
   if (!isPractice()) {
     const shareInfo = { n: curIndex + 1, time: prog.time || 0, hints, p: cur, file: null };
@@ -3284,7 +3332,8 @@ window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); instal
 window.addEventListener("appinstalled", () => { installEvent = null; $("installBtn").hidden = true; countInstall(""); });
 if (isStandalone()) countInstall(" (first launch from the home screen)");
 updateInstallLink();
-$("installBtn").onclick = async () => {
+async function startInstall() {
+  nudgeNote("installTried");
   if (installEvent) {
     installEvent.prompt();
     try { await installEvent.userChoice; } catch (e) { /* ignore */ }
@@ -3293,7 +3342,8 @@ $("installBtn").onclick = async () => {
   } else {
     installHelp();
   }
-};
+}
+$("installBtn").onclick = startInstall;
 // Safari on iPhone and iPad and most Android browsers have no install button a page can call, so the sheet
 // explains the steps, only for the player's own device. Inside another app (LinkedIn, Instagram, ...) installing
 // is impossible: the page first has to be opened in the real browser.
@@ -3367,7 +3417,89 @@ if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) {
 if (CONFIG.feedbackUrl) { $("feedbackLink").href = feedbackUrl(); $("feedbackLink").hidden = false; }
 $("feedbackLink").addEventListener("click", () => track("feedback", "Feedback form opened"));
 if (CONFIG.donateUrl) { $("donateLink").href = donateUrl(); $("donateCard").hidden = false; }
-$("donateLink").addEventListener("click", () => track("donate", "Donate button clicked (home)"));
+$("donateLink").addEventListener("click", () => { track("donate", "Donate button clicked (home)"); nudgeNote("donated"); });
+
+// ---------- the sheet after a solve: install, weekly reminder, donate ----------
+// Few players found "Install app" and "Weekly reminder" at the bottom of the home screen. So after the 3rd solved
+// puzzle, and then every 4 more, a sheet offers what this player has not done yet. Solves from before this sheet
+// existed count too. It opens when the player goes from the result page back to the home screen (or at the next
+// start, when they closed the game on the result page), never more than once a week. Once install and reminder
+// are done (or impossible here), or after 3 times "Not now" without choosing anything, only milestones
+// (10, 25, 50, ... solved) bring the sheet back, with the donate ask alone.
+const NUDGE_KEY = "crigram.nudge" + KEY_SUFFIX;
+const NUDGE_FIRST = 3, NUDGE_EVERY = 4, NUDGE_GAP = 7 * 864e5, NUDGE_DONATED = 180 * 864e5, NUDGE_LATER = 3;
+const NUDGE_MILESTONES = [10, 25, 50, 100, 150, 200, 250, 300];
+// due: "habit" or "donate" while waiting for the home screen; next: solves for the next habit sheet; last: shown at;
+// later: "Not now" in a row; milestone: the last milestone passed when a sheet was shown; installTried,
+// reminderAdded, donated: when the player did that (anywhere in the game)
+let nudge = readJSON(NUDGE_KEY, {});
+let nudgeOpen = null;   // { kind } while the sheet is open and nothing was chosen yet
+function nudgeSave() { writeJSON(NUDGE_KEY, nudge); }
+function nudgeNote(key) { nudge[key] = Date.now(); if (key !== "donated") nudge.later = 0; nudgeSave(); }
+const nudgeSolved = () => puzzles.filter(p => stats[p.id]).length;
+const nudgeMilestone = n => NUDGE_MILESTONES.filter(m => m <= n).pop() || 0;
+function nudgeItems() {
+  return { install: !$("installBtn").hidden && !nudge.installTried, reminder: !nudge.reminderAdded };
+}
+function nudgeHabit() { const it = nudgeItems(); return (it.install || it.reminder) && (nudge.later || 0) < NUDGE_LATER; }
+// after the first solve of a regular puzzle
+function nudgeCheck() {
+  const n = nudgeSolved(), now = Date.now();
+  if (nudge.last && now - nudge.last < NUDGE_GAP) return;
+  if (nudgeHabit()) { if (n >= (nudge.next || NUDGE_FIRST)) nudge.due = "habit"; }
+  else if (CONFIG.donateUrl && nudgeMilestone(n) > (nudge.milestone || 0)
+    && !(nudge.donated && now - nudge.donated < NUDGE_DONATED)) nudge.due = "donate";
+  nudgeSave();
+}
+// on the home screen, when nothing else is open
+function nudgeMaybe() {
+  if (!nudge.due) return;
+  setTimeout(() => {
+    if (!nudge.due || cur || !$("home").classList.contains("active") || document.querySelector(".sheet-bg.show")) return;
+    nudgeShow();
+  }, 500);
+}
+function nudgeShow() {
+  const kind = nudge.due, n = nudgeSolved(), it = nudgeItems(), now = Date.now();
+  delete nudge.due;
+  const habit = kind === "habit";
+  if (habit ? !(it.install || it.reminder) : !CONFIG.donateUrl) { nudgeSave(); return; }   // done in the meantime
+  $("nudgeTitle").textContent = t(300, "You've solved {n} CRIGrams!", { n: fmtNum(n) });
+  $("nudgeSub").hidden = $("nudgeList").hidden = !habit;
+  $("nudgeInstall").hidden = !it.install;
+  $("nudgeReminder").hidden = !it.reminder;
+  $("nudgeInstallText").textContent = IS_MAC_SAFARI ? t(214, "Put CRIGram in your Dock. It opens in its own window and also works offline.")
+    : t(117, "Put CRIGram on your home screen. It opens full screen and also works offline.");
+  $("nudgeDonateLine").hidden = !habit || !CONFIG.donateUrl || !!(nudge.donated && now - nudge.donated < NUDGE_DONATED);
+  $("nudgeDonateBox").hidden = habit;
+  if (CONFIG.donateUrl) $("nudgeDonateLink").href = $("nudgeDonateBtn").href = donateUrl();
+  nudge.last = now;
+  nudge.milestone = Math.max(nudge.milestone || 0, nudgeMilestone(n));
+  if (habit) nudge.next = n + NUDGE_EVERY;
+  nudgeSave();
+  nudgeOpen = { kind };
+  track(habit ? "nudge/shown" : "nudge/milestone", habit ? "After-solve sheet shown" : "After-solve sheet shown (milestone, donate only)");
+  $("nudgeBg").classList.add("show");
+}
+function nudgeAct(what, title) {
+  nudgeOpen = null;
+  track("nudge/" + what, title);
+  $("nudgeBg").classList.remove("show");
+}
+$("nudgeInstallBtn").onclick = () => { nudgeAct("install", "After-solve sheet: Install"); startInstall(); };
+$("nudgeReminderBtn").onclick = () => { nudgeAct("reminder", "After-solve sheet: Weekly reminder"); openReminder(); };
+[$("nudgeDonateLink"), $("nudgeDonateBtn")].forEach(a => a.addEventListener("click", () => {
+  track("donate", "Donate button clicked (after-solve sheet)");
+  nudgeNote("donated");
+  nudgeAct("donate", "After-solve sheet: Donate");
+}));
+// "Not now" or a tap next to the sheet; three in a row without choosing anything end the install and reminder sheets
+$("nudgeBg").addEventListener("click", e => {
+  if (!nudgeOpen || !(e.target === $("nudgeBg") || e.target.id === "nudgeLater")) return;
+  if (nudgeOpen.kind === "habit") { nudge.later = (nudge.later || 0) + 1; nudgeSave(); }
+  track("nudge/later", "After-solve sheet: Not now");
+  nudgeOpen = null;
+});
 setupCounting();
 
 function relayout() { if (cur && $("play").classList.contains("active")) { sizeBoard(); drawBoard(); } }

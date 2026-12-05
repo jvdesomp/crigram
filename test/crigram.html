@@ -338,6 +338,7 @@
       <button class="link" id="reminderLink" data-t="28">Weekly reminder</button>
       <a class="link" id="feedbackLink" href="#" target="_blank" rel="noopener" hidden data-t="23">Feedback</a>
       <button class="link" id="milestonesBtn" hidden data-t="228">Milestones</button>
+      <button class="link" data-transfer="home" data-t="332">Move or back up progress</button>
       <button class="link" id="installBtn" hidden data-t="29">Install app</button>
       <!-- only for opening the game as a local file on a computer, when testing -->
       <button class="link" id="loadBtn" hidden>Load puzzle file</button>
@@ -461,7 +462,7 @@
     <div id="installCarry" hidden>
       <p class="install-note" data-t="325">To take your solved puzzles along, copy your progress code now and paste it in the app.</p>
       <button class="btn slim" id="installCarryBtn" data-t="311">Copy code</button>
-      <p class="transfer-msg ok" id="installCarryDone" data-t="326" hidden>Copied. Open the app after installing: it offers to paste the code right away.</p>
+      <p class="transfer-msg ok" id="installCarryDone" data-t="326" hidden>Copied. Open the app after installing: it offers to paste the code right away. Then keep playing in the app: what you solve in your browser afterwards doesn't go along.</p>
     </div>
     <div class="actions"><button class="btn primary" data-close data-t="120">Got it</button></div>
   </div>
@@ -540,14 +541,14 @@
 <div class="sheet-bg" id="transferBg">
   <div class="sheet">
     <h2 data-t="308">Move or back up your progress</h2>
-    <div class="sub" data-t="309">Your solved puzzles are stored only in this browser on this device. A code takes them to another device or to the installed app. You can also keep the code as a backup.</div>
+    <div class="sub" data-t="309">Your solved puzzles are stored only in this browser on this device. A code holds what you have solved so far and takes it to another device or to the installed app. You can also keep it as a backup. The devices don't stay in sync afterwards: for puzzles you solve later, make a new code.</div>
     <div id="transferFrom">
       <h3 data-t="310">From this device</h3>
       <div class="actions" style="margin-top:6px">
         <button class="btn primary" id="transferCopy" data-t="311">Copy code</button>
         <button class="btn" id="transferShare" data-t="312" hidden>Share code</button>
       </div>
-      <p class="transfer-msg ok" id="transferCopied" data-t="313" hidden>Copied. Paste the code in CRIGram on the other device or in the app. As a backup, keep it in a note or an email to yourself.</p>
+      <p class="transfer-msg ok" id="transferCopied" data-t="313" hidden>Copied. Paste the code in CRIGram on the other device or in the app. As a backup, keep it in a note or an email to yourself, and copy a new code after you solve more puzzles.</p>
     </div>
     <h3 data-t="314">To this device</h3>
     <textarea class="transfer-input" id="transferInput" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
@@ -1220,11 +1221,11 @@ nl: {
   306: "Steun ons kankeronderzoek",
   307: "Nu niet",
   308: "Je voortgang overzetten of bewaren",
-  309: "Je opgeloste puzzels staan enkel in deze browser op dit toestel. Met een code zet je ze over naar een ander toestel of naar de geïnstalleerde app. Je kan de code ook bewaren als back-up.",
+  309: "Je opgeloste puzzels staan enkel in deze browser op dit toestel. Een code bevat wat je tot nu toe oploste en zet dat over naar een ander toestel of naar de geïnstalleerde app. Je kan hem ook bewaren als back-up. De toestellen blijven daarna niet gelijk lopen: voor puzzels die je later oplost, maak je een nieuwe code.",
   310: "Van dit toestel",
   311: "Kopieer code",
   312: "Deel code",
-  313: "Gekopieerd. Plak de code in CRIGram op het andere toestel of in de app. Als back-up kan je hem bewaren in een notitie of een mail aan jezelf.",
+  313: "Gekopieerd. Plak de code in CRIGram op het andere toestel of in de app. Als back-up bewaar je hem in een notitie of een mail aan jezelf. Kopieer een nieuwe code als je meer puzzels hebt opgelost.",
   314: "Naar dit toestel",
   315: "Plak hier een code",
   316: "Voeg toe aan dit toestel",
@@ -1235,14 +1236,17 @@ nl: {
   321: "Niets nieuws: alles uit deze code staat al op dit toestel.",
   322: "Dit is geen volledige CRIGram-code. Kopieer hem opnieuw, in één stuk.",
   323: "Overzetten of bewaren",
-  324: "Mijn CRIGram-voortgang. Zo voeg je hem toe op een ander toestel of in de app: open CRIGram, ga naar Jouw album, tik op Overzetten of bewaren en plak dit hele bericht.",
+  324: "Mijn CRIGram-voortgang op {date}: {n} puzzels opgelost.",
   325: "Wil je je opgeloste puzzels meenemen? Kopieer nu je voortgangscode en plak hem in de app.",
-  326: "Gekopieerd. Open de app na het installeren: die stelt meteen voor om de code te plakken.",
+  326: "Gekopieerd. Open de app na het installeren: die stelt meteen voor om de code te plakken. Speel daarna verder in de app: wat je nadien nog in je browser oplost, gaat niet mee.",
   327: "Plak eerst de code in het veld hierboven.",
   328: "Deze browser kan de code niet lezen. Werk hem bij of gebruik een andere browser.",
   329: "Al gespeeld in je browser?",
   330: "Neem je puzzels mee",
   331: "Opslaan lukte niet in deze browser. Probeer opnieuw of gebruik een andere browser.",
+  332: "Voortgang overzetten of bewaren",
+  333: "Mijn CRIGram-voortgang op {date}: 1 puzzel opgelost.",
+  334: "Later opgeloste puzzels zitten er niet in. Zo voeg je hem toe op een ander toestel of in de app: open CRIGram, tik onderaan op Voortgang overzetten of bewaren en plak dit hele bericht.",
 },
 // </texts>
 };
@@ -3574,7 +3578,13 @@ async function readCode(text) {
   return null;
 }
 // the text that is copied or shared: how to use it, then the code (pasting the whole text works too)
-const codeText = code => t(324, "My CRIGram progress. To add it on another device or in the app: open CRIGram, go to Your album, tap Move or back up and paste this whole message.") + "\n\n" + code;
+// with the date and number solved, so it is clear the code holds that moment only (and which backup is newest)
+const codeText = code => {
+  const n = puzzles.filter(isSolvedP).length, date = new Date().toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" });
+  return (n === 1 ? t(333, "My CRIGram progress on {date}: 1 puzzle solved.", { date }) : t(324, "My CRIGram progress on {date}: {n} puzzles solved.", { date, n: fmtNum(n) }))
+    + " " + t(334, "Puzzles solved later are not in it. To add it on another device or in the app: open CRIGram, tap Move or back up progress at the bottom, and paste this whole message.")
+    + "\n\n" + code;
+};
 // copying and sharing only work right inside the tap, so the code is made as soon as a sheet that offers it opens
 let codeReady = null;
 function prepareCode() { codeReady = null; makeCode().then(c => { codeReady = codeText(c); }).catch(() => {}); }
@@ -3620,7 +3630,8 @@ $("transferAdd").onclick = async () => {
   if (!data) return say(t(322, "This is not a complete CRIGram code. Copy it again, in one piece."), false);
   const here = { progress, stats, notes: readJSON(NOTES_SEEN_KEY, {}) };
   const m = mergeSaved(here, data);
-  if (JSON.stringify(m) === JSON.stringify(here)) return say(t(321, "Nothing new: everything in this code is already on this device."), true);
+  const done = msg => { $("transferBg").classList.remove("show"); toast(msg, 4500); };
+  if (JSON.stringify(m) === JSON.stringify(here)) return done(t(321, "Nothing new: everything in this code is already on this device."));
   if (!writeJSON(PROGRESS_KEY, m.progress) || !writeJSON(STATS_KEY, m.stats)) {
     writeJSON(PROGRESS_KEY, here.progress); writeJSON(STATS_KEY, here.stats);
     return say(t(331, "Saving didn't work in this browser. Try again, or use another browser."), false);
@@ -3628,16 +3639,13 @@ $("transferAdd").onclick = async () => {
   writeJSON(NOTES_SEEN_KEY, m.notes);
   const added = puzzles.filter(p => m.progress[p.id] && m.progress[p.id].solved && !(here.progress[p.id] && here.progress[p.id].solved)).length;
   progress = m.progress; stats = m.stats;
-  say(added === 1 ? t(319, "Done: 1 solved puzzle added.") : added ? t(318, "Done: {n} solved puzzles added.", { n: added })
-    : t(320, "Done: your progress has been added."), true);
-  $("transferInput").value = "";
+  done(added === 1 ? t(319, "Done: 1 solved puzzle added.") : added ? t(318, "Done: {n} solved puzzles added.", { n: fmtNum(added) })
+    : t(320, "Done: your progress has been added."));
   track("transfer/add", "Progress code added");
   keepStorage();
   renderHome();
   showNotice(noticeVisit);   // the welcome with its "bring your puzzles along" is no longer needed
   if ($("album").classList.contains("active")) renderAlbum();
-  $("transferFrom").hidden = false;
-  prepareCode();
 };
 $("installCarryBtn").onclick = async () => { await copyCode("install"); $("installCarryDone").hidden = false; };
 // a fresh app with its own empty storage (iPhone, iPad, Mac Dock): its welcome offers to bring the puzzles along

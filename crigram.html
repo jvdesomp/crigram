@@ -231,6 +231,12 @@
   .install-ico { flex: none; width: 30px; height: 30px; color: var(--blue); }
   .install-ico svg { width: 100%; height: 100%; }
   .install-note { color: var(--muted); font-size: 14px; }
+  /* moving progress with a code: the paste field, and the short confirmations under the buttons */
+  .transfer-input { display: block; width: 100%; box-sizing: border-box; margin: 4px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); font: 16px/1.4 ui-monospace, Menlo, monospace; resize: vertical; }   /* 16 px: iPhone zooms in on smaller fields */
+  .transfer-msg { font-size: 14px; margin: 10px 0 0; }
+  .transfer-msg.ok { color: var(--ink); }
+  .transfer-msg.bad { color: #c0392b; }
+  .album-stats-note .link { font-size: 12px; padding: 4px 2px; }
   /* the sheet after a solve: install and weekly reminder as rows, the donate ask as a quiet last line */
   .nudge-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
   .nudge-row:not([hidden]) ~ .nudge-row:not([hidden]) { border-top: 1px solid var(--line); }
@@ -332,6 +338,7 @@
       <button class="link" id="reminderLink" data-t="28">Weekly reminder</button>
       <a class="link" id="feedbackLink" href="#" target="_blank" rel="noopener" hidden data-t="23">Feedback</a>
       <button class="link" id="milestonesBtn" hidden data-t="228">Milestones</button>
+      <button class="link" data-transfer="home" data-t="332">Move or back up progress</button>
       <button class="link" id="installBtn" hidden data-t="29">Install app</button>
       <!-- only for opening the game as a local file on a computer, when testing -->
       <button class="link" id="loadBtn" hidden>Load puzzle file</button>
@@ -450,6 +457,14 @@
           <span data-t="212">Click <b>Add</b>. CRIGram then opens from the Dock in its own window.</span></li>
       </ol>
       <p class="install-note" id="installMacNote" data-t="213" hidden>The app starts with an empty album: an app in the Dock keeps its own progress, separate from Safari.</p>
+      <!-- with Safari extensions, the first launch of a new Dock app can freeze until it is reopened (seen on 5 December 2026) -->
+      <p class="install-note" data-t="335">Doesn't the app respond the first time you open it? Close it and open it again.</p>
+    </div>
+    <!-- with solved puzzles on an iPhone, iPad or Mac: take them along to the app with a code (transfer) -->
+    <div id="installCarry" hidden>
+      <p class="install-note" data-t="325">To take your solved puzzles along, copy your progress code now and paste it in the app.</p>
+      <button class="btn slim" id="installCarryBtn" data-t="311">Copy code</button>
+      <p class="transfer-msg ok" id="installCarryDone" data-t="326" hidden>Copied. Open the app after installing: it offers to paste the code right away. Then keep playing in the app: what you solve in your browser afterwards doesn't go along.</p>
     </div>
     <div class="actions"><button class="btn primary" data-close data-t="120">Got it</button></div>
   </div>
@@ -522,6 +537,27 @@
       <a class="btn donate" id="nudgeDonateBtn" href="#" target="_blank" rel="noopener" data-t="25">♥ Donate</a>
     </div>
     <div class="sheet-close"><button class="link" id="nudgeLater" data-close data-t="307">Not now</button></div>
+  </div>
+</div>
+<!-- moving progress to another device or to the installed app, or keeping a backup: a code (openTransfer) -->
+<div class="sheet-bg" id="transferBg">
+  <div class="sheet">
+    <h2 data-t="308">Move or back up your progress</h2>
+    <div class="sub" data-t="309">Your solved puzzles are stored only in this browser on this device. A code holds what you have solved so far and takes it to another device or to the installed app. You can also keep it as a backup. The devices don't stay in sync afterwards: for puzzles you solve later, make a new code.</div>
+    <div id="transferFrom">
+      <h3 data-t="310">From this device</h3>
+      <div class="actions" style="margin-top:6px">
+        <button class="btn primary" id="transferCopy" data-t="311">Copy code</button>
+        <button class="btn" id="transferShare" data-t="312" hidden>Share code</button>
+      </div>
+      <p class="transfer-msg ok" id="transferCopied" data-t="313" hidden>Copied. Paste the code in CRIGram on the other device or in the app. As a backup, keep it in a note or an email to yourself, and copy a new code after you solve more puzzles.</p>
+    </div>
+    <h3 data-t="314">To this device</h3>
+    <textarea class="transfer-input" id="transferInput" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    <div class="actions" style="margin-top:10px"><button class="btn" id="transferAdd" data-t="316">Add to this device</button></div>
+    <p class="transfer-msg" id="transferResult" role="status" hidden></p>
+    <p class="install-note" style="margin-top:10px" data-t="317">Adding never removes anything: what you solved here stays solved.</p>
+    <div class="sheet-close"><button class="link" data-close data-t="98">Close</button></div>
   </div>
 </div>
 <div class="sheet-bg" id="howBg">
@@ -1186,6 +1222,34 @@ nl: {
   305: "Speel je graag CRIGram?",
   306: "Steun ons kankeronderzoek",
   307: "Nu niet",
+  308: "Je voortgang overzetten of bewaren",
+  309: "Je opgeloste puzzels staan enkel in deze browser op dit toestel. Een code bevat wat je tot nu toe oploste en zet dat over naar een ander toestel of naar de geïnstalleerde app. Je kan hem ook bewaren als back-up. De toestellen blijven daarna niet gelijk lopen: voor puzzels die je later oplost, maak je een nieuwe code.",
+  310: "Van dit toestel",
+  311: "Kopieer code",
+  312: "Deel code",
+  313: "Gekopieerd. Plak de code in CRIGram op het andere toestel of in de app. Als back-up bewaar je hem in een notitie of een mail aan jezelf. Kopieer een nieuwe code als je meer puzzels hebt opgelost.",
+  314: "Naar dit toestel",
+  315: "Plak hier een code",
+  316: "Voeg toe aan dit toestel",
+  317: "Toevoegen wist nooit iets: wat je hier al oploste, blijft opgelost.",
+  318: "Klaar: {n} opgeloste puzzels toegevoegd.",
+  319: "Klaar: 1 opgeloste puzzel toegevoegd.",
+  320: "Klaar: je voortgang is toegevoegd.",
+  321: "Niets nieuws: alles uit deze code staat al op dit toestel.",
+  322: "Dit is geen volledige CRIGram-code. Kopieer hem opnieuw, in één stuk.",
+  323: "Overzetten of bewaren",
+  324: "Mijn CRIGram-voortgang op {date}: {n} puzzels opgelost.",
+  325: "Wil je je opgeloste puzzels meenemen? Kopieer nu je voortgangscode en plak hem in de app.",
+  326: "Gekopieerd. Open de app na het installeren: die stelt meteen voor om de code te plakken. Speel daarna verder in de app: wat je nadien nog in je browser oplost, gaat niet mee.",
+  327: "Plak eerst de code in het veld hierboven.",
+  328: "Deze browser kan de code niet lezen. Werk hem bij of gebruik een andere browser.",
+  329: "Al gespeeld in je browser?",
+  330: "Neem je puzzels mee",
+  331: "Opslaan lukte niet in deze browser. Probeer opnieuw of gebruik een andere browser.",
+  332: "Voortgang overzetten of bewaren",
+  333: "Mijn CRIGram-voortgang op {date}: 1 puzzel opgelost.",
+  334: "Later opgeloste puzzels zitten er niet in. Zo voeg je hem toe op een ander toestel of in de app: open CRIGram, tik onderaan op Voortgang overzetten of bewaren en plak dit hele bericht.",
+  335: "Reageert de app niet de eerste keer dat je hem opent? Sluit hem en open hem opnieuw.",
 },
 // </texts>
 };
@@ -1746,8 +1810,11 @@ function pickNotice(prevVisit) {
   const unsolved = puzzles.filter(p => !isSolved(p) && (releaseTime(p) === null || releaseTime(p) <= now));
   if (prevVisit === null) {
     if (Object.keys(progress).length) return null;   // played before this feature existed
-    return t(15, 'Welcome to CRIGram! Every puzzle hides a figure from a CRIG paper. New to these puzzles? <button class="link" data-how>Read how to play</button>.');
+    return t(15, 'Welcome to CRIGram! Every puzzle hides a figure from a CRIG paper. New to these puzzles? <button class="link" data-how>Read how to play</button>.') + freshAppLine();
   }
+  // a fresh app that is still empty after its first launch (on a Mac, Safari can freeze that first launch while it
+  // sets up its extensions for the app): keep offering to bring the puzzles along until something is played or added
+  if (!Object.keys(progress).length && freshAppLine()) return freshAppLine().trim();
   const fresh = unsolved.filter(p => { const t = releaseTime(p); return t !== null && t > prevVisit && t <= now; });
   if (now - prevVisit > 14 * DAY && unsolved.length >= 2) return t(16, "We missed you! <b>{n} puzzles</b> are waiting for you.", { n: unsolved.length });
   if (fresh.length === 1) return t(17, "New since your last visit: <b>Puzzle {n}</b>.", { n: puzzles.indexOf(fresh[0]) + 1 });
@@ -1882,6 +1949,7 @@ function afterLoad() {
   openFromLink();
   loadTogether();
   nudgeMaybe();
+  keepStorage();
 }
 // someone who has not solved anything yet, while there is a practice puzzle to start with
 function isNewcomer() {
@@ -2801,6 +2869,7 @@ function recordSolve() {
     ? { ...prev, best: Math.min(prev.best, time), solves: (prev.solves || 1) + 1, last: now }
     : { first: now, last: now, time, hints, best: time, solves: 1 };
   saveStats();
+  keepStorage();
   // a notice picked at the start (streak warning, new puzzle) may no longer be true after this solve
   if (!isPractice() && !$("notice").hidden) showNotice(noticeVisit);
   if (prev) return;   // only the first solve counts in the shared statistics
@@ -3184,7 +3253,7 @@ function statsHtml() {
       ${tile(st.current, st.current === 1 ? t(108, "week streak") : t(109, "weeks streak"))}
       ${tile(st.longest, t(110, "longest streak"))}
     </div>
-    <p class="album-stats-note">${t(103, "stored on this device only")}</p>`;
+    <p class="album-stats-note">${t(103, "stored on this device only")} · <button class="link" data-transfer="album">${t(323, "Move or back up")}</button></p>`;
 }
 const albumNote = () => t(113, "Times and hints are from your first solve. A new puzzle appears every Monday at 06:00 (Brussels time{local}), or occasionally on special dates. Your streak counts the weeks in a row in which you solved the Monday puzzle before the next one came out. Special puzzles and the puzzles from the launch week don't count.", { local: localTimeSuffix() });
 
@@ -3375,6 +3444,11 @@ function installHelp() {
   // an iPhone home-screen app starts with empty storage, so say so to players who already solved something here
   $("installIosNote").hidden = !Object.keys(stats).length;
   $("installMacNote").hidden = !Object.keys(stats).length;   // a Dock app on a Mac has its own storage too
+  // so offer to copy the progress code first, to paste in the app
+  const carry = !!Object.keys(stats).length && !inApp && (IS_IOS || IS_MAC_SAFARI) && !isStandalone();
+  $("installCarry").hidden = !carry;
+  $("installCarryDone").hidden = true;
+  if (carry) prepareCode();
   if (inApp) {
     const name = app || t(209, "another app");
     $("installInAppWhy").innerHTML = t(206, "You opened CRIGram inside {app}. Its built-in browser cannot put CRIGram on your home screen, and what you solve there stays inside that app.", { app: name });
@@ -3418,6 +3492,179 @@ if (CONFIG.feedbackUrl) { $("feedbackLink").href = feedbackUrl(); $("feedbackLin
 $("feedbackLink").addEventListener("click", () => track("feedback", "Feedback form opened"));
 if (CONFIG.donateUrl) { $("donateLink").href = donateUrl(); $("donateCard").hidden = false; }
 $("donateLink").addEventListener("click", () => { track("donate", "Donate button clicked (home)"); nudgeNote("donated"); });
+
+// ---------- moving progress: a code with this device's progress ----------
+// Progress lives in this browser only. An installed app on an iPhone, iPad or in a Mac Dock starts with its own,
+// empty storage, Safari deletes a site's storage after 7 days of Safari use without a visit, and in-app browsers
+// keep their own. So a player can copy a code here and paste it elsewhere, or keep it as a backup.
+// The code is "CG1-" + base64url of the zlib-compressed saved state (savedState: progress, stats and seen notes;
+// solved puzzles without their cells, which the game draws from the solution). mergeSaved() only adds: solved stays
+// solved, the earliest first solve wins, and a started puzzle keeps the grid with the most cells decided.
+// The database sync planned for later can send and merge this same state.
+const CODE_TAG = "CG1-", CODE_TAG_PLAIN = "CG1u-";   // plain: from a browser without CompressionStream
+const okId = id => /^[A-Za-z0-9][\w-]{0,63}$/.test(id);
+const okNum = v => typeof v === "number" && isFinite(v) && v >= 0;
+const own = (o, k) => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
+// only known fields with the right types: a pasted code must never put anything else into the game
+function cleanProgress(r) {
+  if (!r || typeof r !== "object") return null;
+  const c = { solved: r.solved === true, time: okNum(r.time) ? Math.round(r.time) : 0, hints: okNum(r.hints) ? Math.round(r.hints) : 0 };
+  if (typeof r.cells === "string" && /^[012]{1,10000}$/.test(r.cells)) c.cells = r.cells;
+  if (typeof r.o === "string" && /^[a-zA-Z0-9]{1,20}$/.test(r.o)) c.o = r.o;
+  return c.solved || (c.cells && /[12]/.test(c.cells)) ? c : null;
+}
+function cleanStat(s) {
+  if (!s || typeof s !== "object" || !okNum(s.first)) return null;
+  const time = okNum(s.time) ? Math.round(s.time) : 0;
+  return { first: s.first, last: okNum(s.last) ? Math.max(s.last, s.first) : s.first, time,
+    hints: okNum(s.hints) ? Math.round(s.hints) : 0, best: okNum(s.best) ? Math.round(s.best) : time,
+    solves: okNum(s.solves) && s.solves >= 1 ? Math.round(s.solves) : 1 };
+}
+function savedState() {
+  const prog = {};
+  for (const [id, r] of Object.entries(progress)) {
+    const c = cleanProgress(r);
+    if (!c) continue;
+    if (c.solved) delete c.cells;
+    prog[id] = c;
+  }
+  return { v: 1, at: Date.now(), progress: prog, stats, notes: readJSON(NOTES_SEEN_KEY, {}) };
+}
+const hasSaved = () => Object.keys(stats).length > 0 || Object.values(progress).some(r => cleanProgress(r));
+// adds what a code holds to what is here; changes neither of the two and returns the merged state
+function mergeSaved(here, code) {
+  const out = { progress: { ...here.progress }, stats: { ...here.stats }, notes: { ...here.notes } };
+  const decided = r => (r && typeof r.cells === "string" ? r.cells.replace(/0/g, "").length : 0);
+  for (const [id, raw] of Object.entries(code.progress || {})) {
+    const r = cleanProgress(raw), mine = own(out.progress, id);
+    if (!okId(id) || !r || (mine && mine.solved)) continue;
+    if (r.solved || decided(r) > decided(mine)) out.progress[id] = r;
+  }
+  for (const [id, raw] of Object.entries(code.stats || {})) {
+    const s = cleanStat(raw), mine = own(out.stats, id);
+    if (!okId(id) || !s) continue;
+    if (!mine) { out.stats[id] = s; continue; }
+    const early = s.first < mine.first ? s : mine;
+    out.stats[id] = { ...mine, first: early.first, time: early.time, hints: early.hints,
+      best: Math.min(okNum(mine.best) ? mine.best : mine.time || 0, s.best),
+      solves: Math.max(mine.solves || 1, s.solves), last: Math.max(mine.last || 0, s.last) };
+  }
+  for (const [id, v] of Object.entries(code.notes || {})) if (okId(id) && v && !own(out.notes, id)) out.notes[id] = 1;
+  return out;
+}
+const toB64url = bytes => {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+};
+const fromB64url = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), ch => ch.charCodeAt(0));
+const pipeBytes = (bytes, stream) => new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer().then(b => new Uint8Array(b));
+async function makeCode() {
+  const bytes = new TextEncoder().encode(JSON.stringify(savedState()));
+  if (typeof CompressionStream !== "function") return CODE_TAG_PLAIN + toB64url(bytes);
+  return CODE_TAG + toB64url(await pipeBytes(bytes, new CompressionStream("deflate")));
+}
+// finds the code in whatever was pasted: the code alone, the whole message or note, or a code that a mail
+// program broke over several lines. Returns the saved state, "old" (browser cannot unpack it) or null
+async function readCode(text) {
+  const m = /CG1(u?)-([A-Za-z0-9_\-\s]+)/.exec(text || "");
+  if (!m) return null;
+  const parts = m[2].trim().split(/\s+/).slice(0, 60);
+  for (let k = parts.length; k >= 1; k--) {
+    try {
+      let bytes = fromB64url(parts.slice(0, k).join(""));
+      if (!m[1]) {
+        if (typeof DecompressionStream !== "function") return "old";
+        bytes = await pipeBytes(bytes, new DecompressionStream("deflate"));
+      }
+      const data = JSON.parse(new TextDecoder().decode(bytes));
+      if (data && data.v === 1 && data.progress && typeof data.progress === "object") return data;
+    } catch (e) { /* try a shorter piece */ }
+  }
+  return null;
+}
+// the text that is copied or shared: how to use it, then the code (pasting the whole text works too)
+// with the date and number solved, so it is clear the code holds that moment only (and which backup is newest)
+const codeText = code => {
+  const n = puzzles.filter(isSolvedP).length, date = new Date().toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" });
+  return (n === 1 ? t(333, "My CRIGram progress on {date}: 1 puzzle solved.", { date }) : t(324, "My CRIGram progress on {date}: {n} puzzles solved.", { date, n: fmtNum(n) }))
+    + " " + t(334, "Puzzles solved later are not in it. To add it on another device or in the app: open CRIGram, tap Move or back up progress at the bottom, and paste this whole message.")
+    + "\n\n" + code;
+};
+// copying and sharing only work right inside the tap, so the code is made as soon as a sheet that offers it opens
+let codeReady = null;
+function prepareCode() { codeReady = null; makeCode().then(c => { codeReady = codeText(c); }).catch(() => {}); }
+async function copyCode(where) {
+  const text = codeReady || codeText(await makeCode());
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) { prompt(t(100, "Copy this text:"), text); }
+  track("transfer/copy/" + where, `Progress code copied (${where})`);
+}
+function openTransfer(from) {
+  const has = hasSaved();
+  $("transferFrom").hidden = !has;
+  $("transferShare").hidden = !navigator.share;
+  $("transferCopied").hidden = true;
+  $("transferResult").hidden = true;
+  $("transferInput").value = "";
+  $("transferInput").placeholder = t(315, "Paste a code here");
+  if (has) prepareCode();
+  $("transferBg").classList.add("show");
+  track("transfer/open/" + (from || "other"), `Move or back up opened (${from || "other"})`);
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("[data-transfer]");
+  if (b) openTransfer(b.getAttribute("data-transfer"));
+});
+$("transferCopy").onclick = async () => { await copyCode("album"); $("transferCopied").hidden = false; };
+$("transferShare").onclick = async () => {
+  const text = codeReady || codeText(await makeCode());
+  try { await navigator.share({ title: "CRIGram", text }); track("transfer/share", "Progress code shared"); }
+  catch (e) { /* canceled */ }
+};
+$("transferAdd").onclick = async () => {
+  const res = $("transferResult");
+  const say = (msg, ok) => { res.textContent = msg; res.className = "transfer-msg " + (ok ? "ok" : "bad"); res.hidden = false; };
+  let text = $("transferInput").value;
+  // an empty field: read the clipboard (iPhone and iPad first show a Paste button to tap)
+  if (!text.trim() && navigator.clipboard && navigator.clipboard.readText) {
+    try { text = await navigator.clipboard.readText(); $("transferInput").value = text; } catch (e) { /* not allowed here */ }
+  }
+  if (!text.trim()) return say(t(327, "Paste the code in the field above first."), false);
+  const data = await readCode(text);
+  if (data === "old") return say(t(328, "This browser can't read the code. Update it, or use another browser."), false);
+  if (!data) return say(t(322, "This is not a complete CRIGram code. Copy it again, in one piece."), false);
+  const here = { progress, stats, notes: readJSON(NOTES_SEEN_KEY, {}) };
+  const m = mergeSaved(here, data);
+  const done = msg => { $("transferBg").classList.remove("show"); toast(msg, 4500); };
+  if (JSON.stringify(m) === JSON.stringify(here)) return done(t(321, "Nothing new: everything in this code is already on this device."));
+  if (!writeJSON(PROGRESS_KEY, m.progress) || !writeJSON(STATS_KEY, m.stats)) {
+    writeJSON(PROGRESS_KEY, here.progress); writeJSON(STATS_KEY, here.stats);
+    return say(t(331, "Saving didn't work in this browser. Try again, or use another browser."), false);
+  }
+  writeJSON(NOTES_SEEN_KEY, m.notes);
+  const added = puzzles.filter(p => m.progress[p.id] && m.progress[p.id].solved && !(here.progress[p.id] && here.progress[p.id].solved)).length;
+  progress = m.progress; stats = m.stats;
+  done(added === 1 ? t(319, "Done: 1 solved puzzle added.") : added ? t(318, "Done: {n} solved puzzles added.", { n: fmtNum(added) })
+    : t(320, "Done: your progress has been added."));
+  track("transfer/add", "Progress code added");
+  keepStorage();
+  renderHome();
+  showNotice(noticeVisit);   // the welcome with its "bring your puzzles along" is no longer needed
+  if ($("album").classList.contains("active")) renderAlbum();
+};
+$("installCarryBtn").onclick = async () => { await copyCode("install"); $("installCarryDone").hidden = false; };
+// a fresh app with its own empty storage (iPhone, iPad, Mac Dock): its welcome offers to bring the puzzles along
+const freshAppLine = () => isStandalone() && (IS_IOS || /Macintosh/.test(UA))
+  ? ` ${t(329, "Played before in your browser?")} <button class="link" data-transfer="welcome">${t(330, "Bring your puzzles along")}</button>.` : "";
+// ask the browser to keep this site's storage when space runs low. Chrome, Edge and Safari decide without asking
+// the player; Firefox would show a question, so it is left out there
+function keepStorage() {
+  try {
+    if (!navigator.storage || !navigator.storage.persist || /Firefox\//.test(UA) || !Object.keys(stats).length) return;
+    navigator.storage.persisted().then(done => done || navigator.storage.persist()).catch(() => {});
+  } catch (e) { /* ignore */ }
+}
 
 // ---------- the sheet after a solve: install, weekly reminder, donate ----------
 // Few players found "Install app" and "Weekly reminder" at the bottom of the home screen. So after the 3rd solved

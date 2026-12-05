@@ -457,6 +457,8 @@
           <span data-t="212">Click <b>Add</b>. CRIGram then opens from the Dock in its own window.</span></li>
       </ol>
       <p class="install-note" id="installMacNote" data-t="213" hidden>The app starts with an empty album: an app in the Dock keeps its own progress, separate from Safari.</p>
+      <!-- with Safari extensions, the first launch of a new Dock app can freeze until it is reopened (seen on 5 December 2026) -->
+      <p class="install-note" data-t="335">Doesn't the app respond the first time you open it? Close it and open it again.</p>
     </div>
     <!-- with solved puzzles on an iPhone, iPad or Mac: take them along to the app with a code (transfer) -->
     <div id="installCarry" hidden>
@@ -1247,6 +1249,7 @@ nl: {
   332: "Voortgang overzetten of bewaren",
   333: "Mijn CRIGram-voortgang op {date}: 1 puzzel opgelost.",
   334: "Later opgeloste puzzels zitten er niet in. Zo voeg je hem toe op een ander toestel of in de app: open CRIGram, tik onderaan op Voortgang overzetten of bewaren en plak dit hele bericht.",
+  335: "Reageert de app niet de eerste keer dat je hem opent? Sluit hem en open hem opnieuw.",
 },
 // </texts>
 };
@@ -1809,6 +1812,9 @@ function pickNotice(prevVisit) {
     if (Object.keys(progress).length) return null;   // played before this feature existed
     return t(15, 'Welcome to CRIGram! Every puzzle hides a figure from a CRIG paper. New to these puzzles? <button class="link" data-how>Read how to play</button>.') + freshAppLine();
   }
+  // a fresh app that is still empty after its first launch (on a Mac, Safari can freeze that first launch while it
+  // sets up its extensions for the app): keep offering to bring the puzzles along until something is played or added
+  if (!Object.keys(progress).length && freshAppLine()) return freshAppLine().trim();
   const fresh = unsolved.filter(p => { const t = releaseTime(p); return t !== null && t > prevVisit && t <= now; });
   if (now - prevVisit > 14 * DAY && unsolved.length >= 2) return t(16, "We missed you! <b>{n} puzzles</b> are waiting for you.", { n: unsolved.length });
   if (fresh.length === 1) return t(17, "New since your last visit: <b>Puzzle {n}</b>.", { n: puzzles.indexOf(fresh[0]) + 1 });

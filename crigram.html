@@ -264,8 +264,11 @@
   .tile small { color: var(--muted); font-size: 12px; }
   .album-line { display: flex; align-items: center; gap: 10px; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 0 0 14px; font: inherit; font-size: 14px; color: var(--ink); text-align: left; cursor: pointer; }
   .album-line[hidden] { display: none; }
-  .album-line .track { flex: 0 0 80px; height: 8px; border-radius: 4px; background: var(--clue-bg); overflow: hidden; }
-  .album-line .track i { display: block; height: 100%; background: var(--blue); }
+  .album-line .album-ico { flex: none; width: 20px; height: 20px; color: var(--muted); }
+  /* progress in 10 square-cornered cells of 10 % each: blue = solved, grey like an undecided puzzle cell */
+  .album-line .cells { flex: none; display: flex; gap: 2px; }
+  .album-line .cells i { width: 8px; height: 11px; background: var(--cell); }
+  .album-line .cells i.on { background: var(--blue); }
   .album-line .go { margin-left: auto; color: var(--muted); }
   .together { background: var(--blue-soft); border-radius: 12px; padding: 10px 14px 12px; margin: 0 0 14px; }
   .together[hidden] { display: none; }
@@ -1096,7 +1099,7 @@ nl: {
   171: "Ik kraakte CRIGram #{n} 🧬 ({time}, 1 hint) Lukt het jou ook? {link}",
   172: "Ik kraakte CRIGram #{n} 🧬 ({time}, {hints} hints) Lukt het jou ook? {link}",
   174: "Nieuw bij CRIGram? Warm eerst op met een korte oefenpuzzel: zo zie je hoe het werkt.",
-  175: "📖 <b>Jouw album</b>: {n} van {total} figuren ontdekt",
+  175: "<b>Jouw album</b>: {n} van {total} figuren ontdekt",
   176: "Jouw album",
   177: "{n} van {total} ontdekt",
   178: "nog niet ontdekt",
@@ -3272,12 +3275,17 @@ const albumNote = () => t(113, "Times and hints are from your first solve. A new
 
 // ---------- the research album: the figures a player has uncovered ----------
 function isSolvedP(p) { return !!(progress[p.id] && progress[p.id].solved); }   // a declaration, so renderHome can use it at any time
+// the album: a book with a small mosaic of CRIG colors on its cover
+const ALBUM_ICON = `<svg class="album-ico" viewBox="0 0 30 30" aria-hidden="true"><path d="M5 3h19a2 2 0 012 2v20a2 2 0 01-2 2H5z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M5 3v24" stroke="currentColor" stroke-width="3.5"/>` +
+  `<rect x="10" y="8" width="6" height="6" rx="1" fill="#0079c1"/><rect x="17" y="8" width="6" height="6" rx="1" fill="#ef4035"/><rect x="10" y="15" width="6" height="6" rx="1" fill="#73c167"/><rect x="17" y="15" width="6" height="6" rx="1" fill="#fcb033"/></svg>`;
 function renderAlbumLine() {
   const n = puzzles.filter(isSolvedP).length, total = puzzles.length, line = $("albumLine");
   line.hidden = !n;
   if (!n) return;
-  line.innerHTML = `<span>${t(175, `📖 <b>Your album</b>: {n} of {total} figure${total === 1 ? "" : "s"} uncovered`, { n, total })}</span>` +
-    `<span class="track"><i style="width:${Math.round(100 * n / total)}%"></i></span><span class="go">›</span>`;
+  // 10 cells of 10 %: a cell turns blue once its 10 % is full (75 % = 7 cells); the first one from the first solve on
+  const on = Math.max(1, Math.floor(10 * n / total));
+  line.innerHTML = ALBUM_ICON + `<span>${t(175, `<b>Your album</b>: {n} of {total} figure${total === 1 ? "" : "s"} uncovered`, { n, total })}</span>` +
+    `<span class="cells" aria-hidden="true">${Array.from({ length: 10 }, (_, k) => `<i${k < on ? ' class="on"' : ""}></i>`).join("")}</span><span class="go">›</span>`;
 }
 // albumAll (declared with the history code): false shows only the uncovered figures, true every puzzle
 // a puzzle still to solve: a "?" in the colors of the app icon, on a faint puzzle grid

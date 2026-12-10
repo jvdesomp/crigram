@@ -1250,6 +1250,7 @@ nl: {
   333: "Mijn CRIGram-voortgang op {date}: 1 puzzel opgelost.",
   334: "Later opgeloste puzzels zitten er niet in. Zo voeg je hem toe op een ander toestel of in de app: open CRIGram, tik onderaan op Voortgang overzetten of bewaren en plak dit hele bericht.",
   335: "Reageert de app niet de eerste keer dat je hem opent? Sluit hem en open hem opnieuw.",
+  336: "Alle {n} puzzels staan in je album (nog {open} op te lossen) ›",
 },
 // </texts>
 };
@@ -1658,13 +1659,22 @@ function renderPractice() {
   $("practiceText").textContent = t(166, "Start with a quick {width} × {height} practice puzzle.", { width: pp.width, height: pp.height });
   $("practiceBtn").textContent = busy ? t(148, "Continue") : t(147, "Practice");
 }
-// the home screen shows at most 12 puzzles, newest first: the ones still to solve, then the solved ones;
-// all puzzles are in the album
-const HOME_MAX = 12;
-function homeSelection() {
-  const idx = puzzles.map((p, i) => i).reverse();
-  return [...idx.filter(i => !isSolvedP(puzzles[i])), ...idx.filter(i => isSolvedP(puzzles[i]))].slice(0, HOME_MAX);
+// the home screen shows two full rows of puzzles (4 on a phone, 8 on a computer), newest first: the ones still
+// to solve, then the solved ones; all puzzles are in the album
+const HOME_ROWS = 2, CARD_MIN = 150, CARD_GAP = 12;   // as in .grid-list
+function homeColumns() {
+  // the list may be hidden while it is filled: then work it out from the width the page would give it
+  const w = $("list").clientWidth || Math.min(window.innerWidth, 720) - 32;
+  return Math.max(1, Math.floor((w + CARD_GAP) / (CARD_MIN + CARD_GAP)));
 }
+let homeCols = 0;
+function homeSelection() {
+  homeCols = homeColumns();
+  const idx = puzzles.map((p, i) => i).reverse();
+  return [...idx.filter(i => !isSolvedP(puzzles[i])), ...idx.filter(i => isSolvedP(puzzles[i]))].slice(0, HOME_ROWS * homeCols);
+}
+// a turned phone or a resized window can fit more or fewer cards on a row
+window.addEventListener("resize", () => { if (homeCols && $("home").classList.contains("active") && homeColumns() !== homeCols) renderHome(); });
 function renderHome() {
   const list = $("list");
   list.innerHTML = "";
@@ -1685,7 +1695,10 @@ function renderHome() {
   const now = Date.now();
   const shown = homeSelection();
   $("moreLink").hidden = shown.length >= puzzles.length;
-  $("moreLink").textContent = t(184, "All {n} puzzles are in your album ›", { n: puzzles.length });
+  const open = puzzles.filter(p => !isSolvedP(p)).length;
+  $("moreLink").textContent = open
+    ? t(336, "All {n} puzzles are in your album ({open} still to solve) ›", { n: fmtNum(puzzles.length), open: fmtNum(open) })
+    : t(184, "All {n} puzzles are in your album ›", { n: fmtNum(puzzles.length) });
   shown.forEach(i => {
     const p = puzzles[i];
     const prog = progress[p.id];

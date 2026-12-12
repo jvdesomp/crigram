@@ -1394,6 +1394,7 @@ function preparePuzzles(data) {
       q.cellColors = [];
       p.trueColors.forEach(s => { for (let c = 0; c < W; c++) q.cellColors.push("#" + s.slice(c * 6, c * 6 + 6)); });
     }
+    q.effect = cleanEffect(p.effect, W, H) || undefined;
     if (p.orientation && p.orientation !== "none" && ORIENTATIONS[p.orientation]) q.play = turnedVersion(q);
     return q;
   });
@@ -1408,7 +1409,7 @@ function turnedVersion(q) {
   for (let c = 0; c < W; c++) { const col = []; for (let r = 0; r < H; r++) col.push(sol[r * W + c]); cols.push(lineClue(col)); }
   const play = { ...q, width: W, height: H, sol, rows, cols, isTurned: true, original: q };
   if (q.cellColors) play.cellColors = orientCells(q.cellColors, q.width, q.height, q.orientation).cells;
-  delete play.play;
+  delete play.play; delete play.effect;   // the effect runs on the original, after turning into place
   return play;
 }
 
@@ -2040,6 +2041,7 @@ let solved = false;
 let layout = null;
 let focusCell = -1;
 let flash = null;        // { cells: Set, color, until }
+let fx = null;           // the effect after solving that is running now: { p, t0, parts, fired }
 let revealAlpha = 0;
 let revealImg = null;
 
@@ -2057,7 +2059,7 @@ function openPuzzle(i) {
   elapsed = prog.time || 0;
   startedAt = 0;
   undoStack = [];
-  focusCell = -1; flash = null;
+  focusCell = -1; flash = null; fx = null;
   tip = null; tipCounted = -1; $("tipBox").hidden = true;
   revealAlpha = solved ? 1 : 0;
   colorWave = 1;
@@ -2292,10 +2294,13 @@ function drawBoard() {
   ctx.translate(left - ox, top - oy);
   const c0 = Math.max(0, Math.floor(ox / cs)), c1 = Math.min(W, Math.ceil((ox + vw) / cs));
   const r0 = Math.max(0, Math.floor(oy / cs)), r1 = Math.min(H, Math.ceil((oy + vh) / cs));
+  const now = performance.now(), fo = fx && fx.p === cur ? effectCells(now) : null;
   for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) {
     const i = r * W + c, v = cells[i];
     ctx.fillStyle = v === 1 ? boardColor(i) : v === 2 ? C.crossed : C.cell;
     ctx.fillRect(c * cs, r * cs, cs, cs);
+    const o = fo && fo.get(i);
+    if (o && o.a > 0) { ctx.globalAlpha = Math.min(1, o.a); ctx.fillStyle = o.color; ctx.fillRect(c * cs, r * cs, cs, cs); ctx.globalAlpha = 1; }
   }
   if (flash && flash.until > performance.now()) {
     ctx.strokeStyle = flash.color; ctx.lineWidth = 3;
@@ -2318,6 +2323,7 @@ function drawBoard() {
     if (tip.idx < H) ctx.strokeRect(1.5, tip.idx * cs + 1.5, W * cs - 2, cs - 2);
     else ctx.strokeRect((tip.idx - H) * cs + 1.5, 1.5, cs - 2, H * cs - 2);
   }
+  if (fo) drawSparks(ctx, cs, now);
   if (revealAlpha > 0 && revealImg && revealImg.complete && revealImg.naturalWidth) {
     ctx.globalAlpha = revealAlpha;
     ctx.fillStyle = "#fff";
@@ -2957,18 +2963,100 @@ function turnIntoPlace() {
 }
 function startReveal() {
   const t0 = performance.now();
+  // a puzzle with an effect (e.g. fireworks) plays it after the color wave; the figure and the result page wait for it
+  const extra = hasEffect(cur) ? FX_MS : 0;
   colorWave = 0;
   const anim = now => {
     colorWave = Math.min(1, (now - t0) / 900);              // 1. the cells take on their real colors
-    const t = Math.min(1, (now - t0 - 1300) / 1200);         // 2. then the figure fades in
+    const t = Math.min(1, (now - t0 - 1300 - extra) / 1200); // 2. then the figure fades in
     revealAlpha = cur.image ? Math.max(0, t) : 0;
-    drawBoard();
+    if (!fx) drawBoard();                                    // a running effect draws the board itself
     if ((t < 1 || colorWave < 1) && cur === p) requestAnimationFrame(anim);
   };
   const p = cur;
   drawBoard();
   requestAnimationFrame(anim);
-  setTimeout(() => { if (cur === p) { colorWave = 1; revealAlpha = cur.image ? 1 : 0; drawBoard(); showWin(); } }, 2900);
+  if (extra) setTimeout(() => { if (cur === p) startEffect(); }, 1000);
+  setTimeout(() => { if (cur === p) { fx = null; colorWave = 1; revealAlpha = cur.image ? 1 : 0; drawBoard(); showWin(); } }, 2900 + extra);
+}
+// ---------- effect after solving ----------
+// p.effect = { type: "fireworks", bursts: [[x, y, r], ...], sparkle: [[x0, y0, x1, y1], ...], light: "blank" | "filled" },
+// in cells of the designed orientation, kept inside the scrambled reveal. Each burst flashes open from its center twice
+// and throws sparks: blank cells light up in color, filled cells glow. In a sparkle area blank cells twinkle gold and
+// filled cells glint. light limits both to blank cells (a picture drawn in white, like sparks in a night sky) or to
+// filled cells; without it both light up. The effect stops by itself after FX_MS and is skipped for reduced motion.
+const FX_MS = 6000;
+const FX_COLORS = ["#fcb033", "#f490af", "#13b5ea", "#ef4035", "#73c167", "#ffe9a8"];
+function cleanEffect(e, W, H) {
+  if (!e || e.type !== "fireworks") return null;
+  const num = v => typeof v === "number" && isFinite(v);
+  const bursts = (Array.isArray(e.bursts) ? e.bursts : []).filter(b => Array.isArray(b) && b.length === 3 && b.every(num) &&
+    b[0] >= 0 && b[0] < W && b[1] >= 0 && b[1] < H && b[2] > 0 && b[2] <= 20).slice(0, 12);
+  const sparkle = (Array.isArray(e.sparkle) ? e.sparkle : []).filter(a => Array.isArray(a) && a.length === 4 && a.every(Number.isInteger)).slice(0, 12);
+  const light = e.light === "blank" || e.light === "filled" ? e.light : "both";
+  return bursts.length || sparkle.length ? { type: "fireworks", bursts, sparkle, light } : null;
+}
+function hasEffect(p) { return !!(p && p.effect) && !window.matchMedia("(prefers-reduced-motion: reduce)").matches; }
+function fxHash(i) { let h = Math.imul(i + 1, 2654435761) >>> 0; h ^= h >>> 15; return h; }
+function startEffect() {
+  if (!hasEffect(cur)) return;
+  const p = cur;
+  fx = { p, t0: performance.now(), parts: [], fired: new Set() };
+  const frame = now => {
+    if (!fx || fx.p !== p || cur !== p) return;
+    if (now - fx.t0 > FX_MS) { fx = null; drawBoard(); return; }
+    drawBoard();
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+// the color laid over each cell at this moment: { color, a } per cell index
+function effectCells(now) {
+  const p = fx.p, e = p.effect, W = p.width, H = p.height, t = (now - fx.t0) / 1000, over = new Map();
+  const end = FX_MS / 1000, fade = t < end - 1 ? 1 : Math.max(0, end - t);
+  const lit = i => (p.sol[i] ? e.light !== "blank" : e.light !== "filled");
+  e.bursts.forEach(([bx, by, rad], j) => [0, 2.4].forEach((pop, k) => {
+    const ts = t - pop - j * 0.7;
+    if (ts < 0 || ts > 1.6) return;
+    if (!fx.fired.has(j + "/" + k)) { fx.fired.add(j + "/" + k); addSparks(bx, by, rad, fx.t0 + (pop + j * 0.7) * 1000); }
+    for (let y = Math.max(0, Math.floor(by - rad - 1)); y <= Math.min(H - 1, Math.ceil(by + rad + 1)); y++)
+      for (let x = Math.max(0, Math.floor(bx - rad - 1)); x <= Math.min(W - 1, Math.ceil(bx + rad + 1)); x++) {
+        const d = Math.hypot(x - bx, y - by), on = ts - d * 0.07, left = 1 - on / 1.1;
+        if (d > rad + 0.6 || on < 0 || left <= 0) continue;
+        const i = y * W + x;
+        if (!lit(i)) continue;
+        over.set(i, p.sol[i] ? { color: "#ffffff", a: left * 0.85 } : { color: FX_COLORS[(fxHash(i) + j + k) % FX_COLORS.length], a: left });
+      }
+  }));
+  for (const [x0, y0, x1, y1] of e.sparkle)
+    for (let y = Math.max(0, y0); y <= Math.min(H - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(W - 1, x1); x++) {
+      const i = y * W + x;
+      if (over.has(i) || !lit(i)) continue;
+      const s = 0.5 + 0.5 * Math.sin(t * 7 + fxHash(i) % 100);
+      if (p.sol[i]) { if (s > 0.75) over.set(i, { color: "#ffffff", a: (s - 0.75) * 1.4 * fade }); }   // a soft glint
+      else if (s > 0.55) over.set(i, { color: "#fcb033", a: (s - 0.55) * 2 * fade });
+    }
+  return over;
+}
+// sparks fly out of a burst center (in cells; gravity pulls them down) and fade
+function addSparks(bx, by, rad, t0) {
+  const n = 18;
+  for (let k = 0; k < n; k++) {
+    const ang = (k / n) * Math.PI * 2 + Math.random() * 0.2, v = (2.2 + rad * 0.45) * (0.6 + Math.random() * 0.5);
+    fx.parts.push({ x: bx + 0.5, y: by + 0.5, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, color: FX_COLORS[k % FX_COLORS.length], t0, life: 1100 + Math.random() * 500 });
+  }
+}
+function drawSparks(ctx, cs, now) {
+  fx.parts = fx.parts.filter(s => now - s.t0 < s.life);
+  for (const s of fx.parts) {
+    const a = Math.max(0, (now - s.t0) / 1000), left = 1 - (now - s.t0) / s.life;
+    ctx.globalAlpha = Math.max(0, left);
+    ctx.fillStyle = s.color;
+    ctx.beginPath();
+    ctx.arc((s.x + s.vx * a) * cs, (s.y + s.vy * a + 0.9 * a * a) * cs, Math.max(1.2, cs * 0.16 * (0.5 + 0.5 * left)), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
 }
 // the source of the figure as one card: citation, DOI and license, and a link to the paper
 function researchHtml(s) {
@@ -3094,7 +3182,7 @@ function showWin(revisit) {
   if ($("paperBtn")) $("paperBtn").addEventListener("click", () => isFree
     ? track(`link/${cur.id}`, `Puzzle ${curIndex + 1} link opened · ${cur.title}`)
     : track(`paper/${cur.id}`, `Puzzle ${curIndex + 1} paper opened · ${cur.title}`));
-  $("winGrid").onclick = () => { showScreen("play"); sizeBoard(); drawBoard(); };
+  $("winGrid").onclick = () => { showScreen("play"); sizeBoard(); drawBoard(); if (!cur.image) startEffect(); };
   // only regular puzzles show "Next puzzle" as a small footer link; count its use to see whether it is worth keeping
   if (next >= 0) $("winNext").onclick = () => {
     if (!isPractice()) track("next", "Next puzzle clicked (result page)");

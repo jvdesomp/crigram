@@ -50,6 +50,8 @@ CRIGram was created by Jo Vandesompele (CRIG, Ghent University) on 11 October 20
 
 The puzzles are made with a companion tool, the CRIGram maker, which turns a figure into a grid, checks that the puzzle has exactly one solution that can be found by logic alone, and estimates its difficulty. The maker is not online. Would you like to make CRIGram puzzles for your own institute, course or event? Get in touch through **Feedback** in the game.
 
+A second companion tool, the CRIGram dashboard, turns the anonymous GoatCounter counts into figures: plays and solves per day, solve times and hints per puzzle, countries, and how people find CRIGram. It is used to follow the game and to compare the difficulty estimates with real solve times, and like the maker it is not online.
+
 Why a cancer research institute makes a puzzle game: [Why we turned our cancer research into puzzles](https://www.linkedin.com/pulse/why-we-turned-our-cancer-research-puzzles-jo-vandesompele-wxohe/) (LinkedIn, 17 October 2026).
 
 ## License

@@ -262,6 +262,13 @@
   .tile { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 8px; text-align: center; }
   .tile b { display: block; font-size: 22px; line-height: 1.2; }
   .tile small { color: var(--muted); font-size: 12px; }
+  /* how your times compare with other players: fast on the left, the tick in the middle is half of the players */
+  .tile .vs { display: block; margin-top: 4px; }
+  .tile .vs .track { position: relative; display: block; height: 8px; }
+  .tile .vs .track::before { content: ""; position: absolute; left: 0; right: 0; top: 3px; height: 2px; border-radius: 1px; background: var(--cell); }
+  .tile .vs .mid { position: absolute; left: 50%; top: 0; width: 1px; height: 8px; background: var(--line); }
+  .tile .vs .dot { position: absolute; top: 0; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--blue); }
+  .tile .vs .ends { display: flex; justify-content: space-between; font-size: 10px; line-height: 1.1; margin-top: 1px; }
   .album-line { display: flex; align-items: center; gap: 10px; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 0 0 14px; font: inherit; font-size: 14px; color: var(--ink); text-align: left; cursor: pointer; }
   .album-line[hidden] { display: none; }
   .album-line .album-ico { flex: none; width: 20px; height: 20px; color: var(--muted); }
@@ -1113,7 +1120,7 @@ nl: {
   171: "Ik kraakte CRIGram #{n} 🧬 ({time}, 1 hint) Lukt het jou ook? {link}",
   172: "Ik kraakte CRIGram #{n} 🧬 ({time}, {hints} hints) Lukt het jou ook? {link}",
   174: "Nieuw bij CRIGram? Warm eerst op met een korte oefenpuzzel: zo zie je hoe het werkt.",
-  175: "📖 <b>Jouw album</b>: {n} van {total} figuren ontdekt",
+  175: "<b>Jouw album</b>: {n} van {total} figuren ontdekt",
   176: "Jouw album",
   177: "{n} van {total} ontdekt",
   178: "nog niet ontdekt",
@@ -1254,7 +1261,7 @@ nl: {
   320: "Klaar: je voortgang is toegevoegd.",
   321: "Niets nieuws: alles uit deze code staat al op dit toestel.",
   322: "Dit is geen volledige CRIGram-code. Kopieer hem opnieuw, in één stuk.",
-  323: "Overzetten of bewaren",
+  323: "overzetten of bewaren",
   324: "Mijn CRIGram-voortgang op {date}: {n} puzzels opgelost.",
   325: "Wil je je opgeloste puzzels meenemen? Kopieer nu je voortgangscode en plak hem in de app.",
   326: "Gekopieerd. Open de app na het installeren: die stelt meteen voor om de code te plakken. Speel daarna verder in de app: wat je nadien nog in je browser oplost, gaat niet mee.",
@@ -1274,6 +1281,11 @@ nl: {
   343: "De helft van de spelers had meer dan <b>1 minuut</b> nodig.",
   344: "De helft van de spelers had meer dan <b>{m} min {s} s</b> nodig.",
   345: "De helft van de spelers had meer dan <b>{s} s</b> nodig.",
+  346: "totale tijd",
+  347: "{p} % van de spelers had meer tijd nodig dan jij",
+  348: "Het lijntje onder je mediane tijd vergelijkt elke tijd met alle spelers die dezelfde puzzel oplosten (puzzels met minstens {n} oplossingen), gemiddeld over je puzzels. Het streepje in het midden is de helft van de spelers.",
+  349: "sneller",
+  350: "trager",
 },
 // </texts>
 };
@@ -3316,14 +3328,14 @@ async function gcCount(path) {
   return 0;
 }
 // exact medians per puzzle (see tools/update-medians.py); read at most once an hour, {} when missing
-let mediansCache = null, mediansAt = 0;
+let mediansCache = null, mediansAt = 0, mediansMin = 50;
 async function loadMedians() {
   if (mediansCache && Date.now() - mediansAt < 3600e3) return mediansCache;
   try {
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 5000);
     const r = await fetch("medians.json", { cache: "no-cache", signal: ctl.signal });
     clearTimeout(timer);
-    if (r.ok) { mediansCache = (await r.json()).medians || {}; mediansAt = Date.now(); }
+    if (r.ok) { const j = await r.json(); mediansCache = j.medians || {}; mediansMin = j.minSolves || mediansMin; mediansAt = Date.now(); }
   } catch (e) { }
   return mediansCache || {};
 }
@@ -3406,20 +3418,45 @@ function statsHtml() {
   const times = recs.map(r => r.time).sort((a, b) => a - b);
   const median = times.length ? (times.length % 2 ? times[(times.length - 1) / 2] : (times[times.length / 2 - 1] + times[times.length / 2]) / 2) : 0;
   const noHints = recs.filter(r => !r.hints).length;
+  const total = times.reduce((a, b) => a + b, 0), vs = fasterShare(solvedIds);
   const st = streaks();
-  const tile = (v, l) => `<div class="tile"><b>${v}</b><small>${l}</small></div>`;
+  const tile = (v, l, sub) => `<div class="tile"><b>${v}</b><small>${l}</small>${sub || ""}</div>`;
+  // the dot stays inside the line: 4 px from either end
+  const vsHtml = vs === null ? "" : `<span class="vs" role="img" aria-label="${t(347, "{p} % of players needed more time than you", { p: vs })}">` +
+    `<span class="track"><span class="mid"></span><span class="dot" style="left:calc(4px + (100% - 8px) * ${(100 - vs) / 100})"></span></span>` +
+    `<small class="ends"><span>${t(349, "faster")}</span><span>${t(350, "slower")}</span></small></span>`;
   return `
     <div class="tiles">
       ${tile(`${solvedIds.length}/${puzzles.length}`, t(104, "solved"))}
       ${tile(recs.length ? Math.round(100 * noHints / recs.length) + " %" : "–", t(105, "without hints"))}
-      ${tile(times.length ? fmtTime(median) : "–", t(106, "median time"))}
-      ${tile(times.length ? fmtTime(times[0]) : "–", t(107, "fastest"))}
+      ${tile(times.length ? fmtTime(median) : "–", t(106, "median time"), vsHtml)}
+      ${tile(times.length ? fmtTotal(total) : "–", t(346, "total time"))}
       ${tile(st.current, st.current === 1 ? t(108, "week streak") : t(109, "weeks streak"))}
       ${tile(st.longest, t(110, "longest streak"))}
     </div>
-    <p class="album-stats-note">${t(103, "stored on this device only")} · <button class="link" data-transfer="album">${t(323, "Move or back up")}</button></p>`;
+    <p class="album-stats-note">${t(103, "stored on this device only")} · <button class="link" data-transfer="album">${t(323, "move or back up")}</button></p>`;
 }
-const albumNote = () => t(113, "Times and hints are from your first solve. A new puzzle appears every Monday at 06:00 (Brussels time{local}), or occasionally on special dates. Your streak counts the weeks in a row in which you solved the Monday puzzle before the next one came out. Special puzzles and the puzzles from the launch week don't count.", { local: localTimeSuffix() });
+// how your times compare: per solved puzzle in medians.json, the share of all its timed solves that took longer than
+// yours (solves spread evenly inside their whole minute, as for the median; 60 = 60 minutes or more), averaged over
+// those puzzles, in whole %; null when none of your puzzles has counts yet
+function fasterShare(ids) {
+  const shares = ids.map(id => {
+    const c = mediansCache && mediansCache[id] && mediansCache[id].counts, time = stats[id] && stats[id].time;
+    if (!Array.isArray(c) || !(time > 0)) return null;
+    const n = c.reduce((a, b) => a + (+b || 0), 0), m = Math.floor(time / 60);
+    if (!n) return null;
+    if (m >= c.length) return 0;
+    let slower = (+c[m] || 0) * (m >= 60 ? 0.5 : 1 - (time - 60 * m) / 60);
+    for (let k = m + 1; k < c.length; k++) slower += +c[k] || 0;
+    return slower / n;
+  }).filter(v => v !== null);
+  return shares.length ? Math.round(100 * shares.reduce((a, b) => a + b, 0) / shares.length) : null;
+}
+// total time: m:ss under an hour, then hours and minutes
+const fmtTotal = s => s < 3600 ? fmtTime(s) : `${Math.floor(s / 3600)} h ${String(Math.floor(s % 3600 / 60)).padStart(2, "0")}`;
+const albumNote = () => t(113, "Times and hints are from your first solve. A new puzzle appears every Monday at 06:00 (Brussels time{local}), or occasionally on special dates. Your streak counts the weeks in a row in which you solved the Monday puzzle before the next one came out. Special puzzles and the puzzles from the launch week don't count.", { local: localTimeSuffix() })
+  + (fasterShare(puzzles.filter(p => stats[p.id]).map(p => p.id)) === null ? ""
+    : " " + t(348, "The line under your median time compares each of your times with all players who solved the same puzzle (puzzles with at least {n} solves), averaged over your puzzles. The tick in the middle is half of the players.", { n: mediansMin }));
 
 // ---------- the research album: the figures a player has uncovered ----------
 function isSolvedP(p) { return !!(progress[p.id] && progress[p.id].solved); }   // a declaration, so renderHome can use it at any time
@@ -3465,6 +3502,11 @@ function renderAlbum() {
   $("albumMeta").textContent = t(177, "{n} of {total} uncovered", { n, total: puzzles.length });
   $("albumStats").innerHTML = statsHtml();
   $("albumNote").textContent = albumNote();
+  // the comparison with other players needs medians.json: fill it in once it has arrived (cached for an hour)
+  if (!mediansCache || Date.now() - mediansAt >= 3600e3) loadMedians().then(() => {
+    $("albumStats").innerHTML = statsHtml();
+    $("albumNote").textContent = albumNote();
+  });
   $("albumToggle").hidden = !rest;
   $("albumToggle").textContent = albumAll ? t(186, "Show only the uncovered figures")
     : rest === 1 ? t(189, "Also show the puzzle still to solve") : t(185, "Also show the {n} puzzles still to solve", { n: rest });

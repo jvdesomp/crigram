@@ -3145,7 +3145,12 @@ function crigramImage(p) {
 function showWin(revisit) {
   const prog = progress[cur.id] || {};
   const hints = prog.hints || 0;
-  let next = puzzles.findIndex((p, i) => i > curIndex && !(progress[p.id] && progress[p.id].solved));
+  // the next unsolved puzzle after this one, otherwise the first unsolved one before it
+  // (before 13 December 2026 only later puzzles were checked, so a player with an older puzzle still open read
+  // "You've solved all puzzles")
+  const unsolved = (p, i) => i !== curIndex && !(progress[p.id] && progress[p.id].solved);
+  let next = puzzles.findIndex((p, i) => i > curIndex && unsolved(p, i));
+  if (next < 0) next = puzzles.findIndex(unsolved);
   // after the practice puzzle, a player who came through a puzzle link goes on to that puzzle
   if (isPractice() && linkTarget && !(progress[linkTarget] && progress[linkTarget].solved)) {
     const j = puzzles.findIndex(p => p.id === linkTarget);
@@ -3178,7 +3183,7 @@ function showWin(revisit) {
       <div class="community-line" id="community" hidden></div>
     </section>
     ${next >= 0 ? (isPractice() ? `<button class="btn primary wide" id="winNext">${t(66, "Next puzzle")}</button>` : "")
-      : `<p class="done-note">${nextRelease ? t(68, "You've solved all puzzles. The next one arrives {date}.", { date: whenText(nextRelease).abs }) : t(67, "You've solved all puzzles.")}</p>`}
+      : `<p class="done-note">${nextRelease && !IS_TEST ? t(68, "You've solved all puzzles. The next one arrives {date}.", { date: whenText(nextRelease).abs }) : t(67, "You've solved all puzzles.")}</p>`}
     ${CONFIG.donateUrl && !isPractice() ? `<section class="box donate-box"><p>${t(24, "The puzzle is free, but cancer research is expensive. If you enjoy playing CRIGram, please consider supporting our research (tax deductible in Belgium).")}</p><a class="btn donate" id="winDonate" href="${escapeHtml(donateUrl())}" target="_blank" rel="noopener">${t(25, "♥ Donate")}</a></section>` : ""}
     <nav class="footer-links">
       ${next >= 0 && !isPractice() ? `<button class="link" id="winNext">${t(66, "Next puzzle")} →</button>` : ""}

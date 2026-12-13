@@ -1036,7 +1036,6 @@ nl: {
   74: "Al door {n} spelers opgelost: je bent een van de eersten!",
   75: "Je bent een van de allereerste spelers die deze puzzel oplost!",
   76: "Opgelost door <b>{n}</b> spelers.",
-  77: "Een doorsnee speler had <b>{range}</b> nodig; jij: {mine}.",
   78: "Een doorsnee speler had <b>{range}</b> nodig.",
   79: "<b>{p} %</b> loste hem op zonder hints.",
   81: "minder dan een minuut",
@@ -1115,7 +1114,7 @@ nl: {
   171: "Ik kraakte CRIGram #{n} 🧬 ({time}, 1 hint) Lukt het jou ook? {link}",
   172: "Ik kraakte CRIGram #{n} 🧬 ({time}, {hints} hints) Lukt het jou ook? {link}",
   174: "Nieuw bij CRIGram? Warm eerst op met een korte oefenpuzzel: zo zie je hoe het werkt.",
-  175: "<b>Jouw album</b>: {n} van {total} figuren ontdekt",
+  175: "📖 <b>Jouw album</b>: {n} van {total} figuren ontdekt",
   176: "Jouw album",
   177: "{n} van {total} ontdekt",
   178: "nog niet ontdekt",
@@ -1270,6 +1269,9 @@ nl: {
   334: "Later opgeloste puzzels zitten er niet in. Zo voeg je hem toe op een ander toestel of in de app: open CRIGram, tik onderaan op Voortgang overzetten of bewaren en plak dit hele bericht.",
   335: "Reageert de app niet de eerste keer dat je hem opent? Sluit hem en open hem opnieuw.",
   336: "Alle {n} puzzels staan in je album (nog {open} op te lossen) ›",
+  337: "Een doorsnee speler had <b>ongeveer {n} minuten</b> nodig.",
+  338: "Een doorsnee speler had <b>ongeveer 1 minuut</b> nodig.",
+  339: "(Deze cijfers groeien mee met elke nieuwe speler.)",
 },
 // </texts>
 };
@@ -3311,7 +3313,6 @@ async function showCommunity(p, myTime, myHints) {
   if (!CONFIG.goatcounter || !/^https?:/.test(location.protocol)) return;
   const solved = await gcCount(`solved/${p.id}`);
   if (solved === null || cur !== p) return;
-  const myBucket = BUCKETS.find(b => b[0] === timeBucket(myTime));
   let html = "";
   if (solved < 3) {
     html += solved === 1 ? t(73, "Solved by 1 player so far: you're one of the first!")
@@ -3326,13 +3327,21 @@ async function showCommunity(p, myTime, myHints) {
     html += t(76, "Solved by <b>{n}</b> players.", { n: fmtNum(solved) });
     const tTotal = times.reduce((a, b) => a + (b || 0), 0);
     if (tTotal >= 3) {
+      // estimated median: linear interpolation inside the time range that holds the middle player (grouped median);
+      // the counts only exist per range, so the result is rounded to whole minutes
+      const EDGES = [0, 1, 2, 5, 10, 20];
       let acc = 0, mid = 0;
-      for (let i = 0; i < times.length; i++) { acc += times[i] || 0; if (acc >= tTotal / 2) { mid = i; break; } }
-      html += " " + (myBucket ? t(77, "A typical player needed <b>{range}</b>; you: {mine}.", { range: bucketText(BUCKETS[mid]), mine: bucketText(myBucket) })
-        : t(78, "A typical player needed <b>{range}</b>.", { range: bucketText(BUCKETS[mid]) }));
+      for (let i = 0; i < times.length; i++) { if (acc + (times[i] || 0) >= tTotal / 2) { mid = i; break; } acc += times[i] || 0; }
+      if (mid === 0 || mid === BUCKETS.length - 1) html += " " + t(78, "A typical player needed <b>{range}</b>.", { range: bucketText(BUCKETS[mid]) });
+      else {
+        const m = Math.round(EDGES[mid] + (tTotal / 2 - acc) / times[mid] * (EDGES[mid + 1] - EDGES[mid]));
+        html += " " + (m <= 1 ? t(338, "A typical player needed <b>about 1 minute</b>.")
+          : t(337, "A typical player needed <b>about {n} minutes</b>.", { n: m }));
+      }
     }
     const hTotal = hints.reduce((a, b) => a + (b || 0), 0);
     if (hTotal >= 3) html += " " + t(79, "<b>{p} %</b> solved it without hints.", { p: Math.round(100 * (hints[0] || 0) / hTotal) });
+    html += " " + t(339, "(These figures grow with every new player.)");
   }
   box.innerHTML = html;
   box.hidden = false;

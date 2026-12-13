@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-13T20:57+01:00",
+ "updated": "2026-12-13T21:31+01:00",
  "minSolves": 50,
  "medians": {
   "p11ljjtz": {
@@ -23,8 +23,8 @@
    "solves": 90
   },
   "p7lo3on": {
-   "minutes": 6.25,
-   "solves": 82
+   "minutes": 6.31,
+   "solves": 83
   },
   "p8r67e3": {
    "minutes": 6.12,

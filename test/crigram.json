@@ -1,7 +1,7 @@
 {
  "format": "crigram-game",
  "version": 3,
- "published": "2026-12-13T19:56:13.497Z",
+ "published": "2026-12-13T22:16:11.000Z",
  "puzzles": [
   {
    "id": "p1acwx1r",
@@ -2787,6 +2787,16 @@
   }
  ],
  "milestones": [
+  {
+   "date": "2026-12-13",
+   "en": "Your album got an update: view your solved puzzles as figures or as CRIGrams, with your total puzzle time.",
+   "nl": "Je album kreeg een update: bekijk je opgeloste puzzels als figuur of als CRIGram, met je totale puzzeltijd."
+  },
+  {
+   "date": "2026-12-07",
+   "en": "A new CRIGram record: 137 solved puzzles in a single day",
+   "nl": "Een nieuw CRIGram-record: 137 opgeloste puzzels op één dag"
+  },
   {
    "date": "2026-12-05",
    "en": "Solved puzzles can now move. Tap Move or back up progress at the bottom of the home screen, copy the code, and paste it on another device or in the installed app. Handy as a backup too.",

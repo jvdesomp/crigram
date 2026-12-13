@@ -761,9 +761,15 @@ function tipSearch(W, H, rows, cols) {
 //    through which cells are certain. Counted once per step: the bits (log2 of the fillings) of the fill-tips model
 //    grew without bound (AI-based app 40.6 bits = 15.2 min, players 9.3 min).
 // Leave-one-out error 0.7 min (fill-tips model refitted on the same 12: 1.6 min); predicting each puzzle only from the
-// puzzles before it: 0.6 min (fill-tips model 1.5 min). Same block in the game, the maker and the dashboard.
+// puzzles before it: 0.6 min (fill-tips model 1.5 min).
+// 3. Deep steps: ambiguous steps where even the easiest line allows 8 or more fillings, so the player has to try
+//    alternatives (none of the 12 puzzles above has one; their easiest line never had more than 7). Calibrated on the
+//    two tester times of Grandmaster (60 and 37 min, the second at a third attempt; 27 deep steps): 46 min.
+// Same block in the game, the maker and the dashboard.
 const TIME_PER_NEW_TIP = 0.15;    // minutes per new tip: finding the line, working out the technique and filling it in
 const TIME_PER_AMBIGUOUS = 0.12;  // minutes per step where the easiest line still allows several fillings
+const TIME_PER_DEEP = 0.9;        // extra minutes per step where the easiest line still allows 8 or more fillings
+const DEEP_FILLINGS = 8;
 const DIFFICULTY_LEVELS = [[5, "easy", 1], [10, "medium", 2], [20, "hard", 3], [Infinity, "expert", 4]];
 function estimateDifficulty(W, H, rows, cols) {
   const lineOf = (st, idx) => {
@@ -777,9 +783,9 @@ function estimateDifficulty(W, H, rows, cols) {
   // 1. tips: a player follows the tips; only new tips take time
   const { search, steps, fillTips, newTips, cellSearch, solved } = tipSearch(W, H, rows, cols);
   // 2. reasoning: a player takes the line with the fewest possible fillings; a step where that line still has several
-  //    (k > 1) is ambiguous; bits = log2(k), kept for the maker (a line that did not change keeps its result)
+  //    (k > 1) is ambiguous, from 8 on also deep; bits = log2(k), kept for the maker (a line that did not change keeps its result)
   const st = new Int8Array(W * H).fill(-1), known = new Array(W + H);
-  let bits = 0, ambiguous = 0;
+  let bits = 0, ambiguous = 0, deep = 0;
   for (;;) {
     let best = null;
     for (let idx = 0; idx < W + H; idx++) {
@@ -796,6 +802,7 @@ function estimateDifficulty(W, H, rows, cols) {
     if (!best) break;
     bits += Math.log2(best.out.count);
     if (best.out.count > 1) ambiguous++;
+    if (best.out.count >= DEEP_FILLINGS) deep++;
     const n = best.idx < H ? W : H;
     for (let x = 0; x < n; x++) {
       const i = cell(best.idx, x);
@@ -803,9 +810,9 @@ function estimateDifficulty(W, H, rows, cols) {
     }
     known[best.idx] = null;
   }
-  const minutes = TIME_PER_NEW_TIP * newTips + TIME_PER_AMBIGUOUS * ambiguous;
+  const minutes = TIME_PER_NEW_TIP * newTips + TIME_PER_AMBIGUOUS * ambiguous + TIME_PER_DEEP * deep;
   const [, label, stars] = DIFFICULTY_LEVELS.find(l => minutes < l[0]);
-  return { minutes, label, stars, search, bits, ambiguous, steps, fillTips, newTips, cellSearch, solved };
+  return { minutes, label, stars, search, bits, ambiguous, deep, steps, fillTips, newTips, cellSearch, solved };
 }
 
 function solveAll(W, H, rows, cols, limit) {

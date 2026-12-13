@@ -288,6 +288,13 @@
   .album-item img { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 6px; background: #fff; display: block; }
   .album-item .ph { width: 100%; aspect-ratio: 1; border-radius: 6px; background: var(--clue-bg); display: flex; align-items: center; justify-content: center; font-size: 30px; color: var(--muted); }
   .album-item b { font-size: 13px; line-height: 1.3; }
+  /* above the album: which puzzles (link) and how to show them (figures or the solved CRIGrams) */
+  .album-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 4px 0 10px; }
+  .album-bar .link { padding-left: 0; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; background: var(--card); }
+  .seg[hidden] { display: none; }
+  .seg button { font: inherit; font-size: 13px; border: 0; border-radius: 999px; padding: 4px 12px; background: none; color: var(--blue); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--blue-soft); color: var(--ink); font-weight: 600; cursor: default; }
   .album-item small { color: var(--muted); font-size: 12px; }
   .album-item .tag { margin-left: 0; align-self: flex-start; }
   .album-stats-note { text-align: center; color: var(--muted); font-size: 12px; margin: 6px 0 0; }
@@ -418,7 +425,8 @@
   </div>
   <div class="wrap">
     <div id="albumStats"></div>
-    <div style="margin:4px 0 10px"><button class="link" id="albumToggle" style="padding-left:0"></button></div>
+    <div class="album-bar"><button class="link" id="albumToggle"></button>
+      <span class="seg" id="albumView" role="group" aria-label="Show in the album" data-ta="353" hidden><button data-view="figure" data-t="351">Figures</button><button data-view="crigram" data-t="352">CRIGrams</button></span></div>
     <div class="album-grid" id="albumBody"></div>
     <p class="album-note" id="albumNote"></p>
   </div>
@@ -1286,6 +1294,9 @@ nl: {
   348: "Het lijntje onder je mediane tijd vergelijkt elke tijd met alle spelers die dezelfde puzzel oplosten, gemiddeld over je puzzels. Het streepje in het midden is de helft van de spelers.",
   349: "sneller",
   350: "trager",
+  351: "Figuren",
+  352: "CRIGrams",
+  353: "Toon in het album",
 },
 // </texts>
 };
@@ -1606,6 +1617,11 @@ function boardColor(i) {
 // each step remembers its screen (and puzzle), so the browser's back and forward buttons move through
 // home → album → puzzle as expected; the game's own back buttons still go straight home
 let depth = 0, skipPop = false, restoring = false, albumAll = false;
+// the album shows the figures (default) or the solved CRIGrams in logo colors, remembered on this device
+const ALBUM_VIEW_KEY = "crigram.albumView" + KEY_SUFFIX;
+let albumView = (() => { try { return localStorage.getItem(ALBUM_VIEW_KEY) === "crigram" ? "crigram" : "figure"; } catch (e) { return "figure"; } })();
+const crigramImages = {};
+const crigramCached = p => crigramImages[p.id] || (crigramImages[p.id] = crigramImage(p));
 const puzzleId = () => (cur ? (cur.original || cur).id : null);
 function stepState(id) { return { crigram: id, pid: puzzleId(), all: albumAll, depth }; }
 function saveStep() { try { if (depth) history.replaceState(stepState(document.querySelector(".screen.active").id), ""); } catch (e) { /* ignore */ } }
@@ -3510,6 +3526,9 @@ function renderAlbum() {
   $("albumToggle").hidden = !rest;
   $("albumToggle").textContent = albumAll ? t(186, "Show only the uncovered figures")
     : rest === 1 ? t(189, "Also show the puzzle still to solve") : t(185, "Also show the {n} puzzles still to solve", { n: rest });
+  // the view switch only matters when at least one uncovered puzzle has a figure (free puzzles only have the CRIGram)
+  $("albumView").hidden = !puzzles.some(p => p.image && isSolvedP(p));
+  $("albumView").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === albumView)));
   const body = $("albumBody");
   body.innerHTML = "";
   puzzles.map((p, i) => i).reverse().filter(i => albumAll || isSolvedP(puzzles[i])).forEach(i => {
@@ -3520,7 +3539,7 @@ function renderAlbum() {
       const s = p.source || {}, meta = p.kind === "free" ? "" : [s.journal, s.year].filter(Boolean).join(", ");
       const r = stats[p.id];   // first solve: time and hints, as on the home screen
       b.innerHTML = `<img alt=""><b></b><small></small>` + (r ? `<span class="tag done">✓ ${fmtTime(r.time || 0)}${r.hints ? ` · 💡 ${r.hints}` : ""}</span>` : "");
-      b.querySelector("img").src = p.image || crigramImage(p);
+      b.querySelector("img").src = albumView === "crigram" || !p.image ? crigramCached(p) : p.image;
       b.querySelector("b").textContent = ptext(p, "title");   // the short puzzle title, as on the home screen
       b.querySelector("small").textContent = `#${i + 1}` + (meta ? ` · ${meta}` : "");
     } else {
@@ -3534,6 +3553,15 @@ function openAlbum(all) { albumAll = all; renderAlbum(); showScreen("album"); wi
 $("albumLine").onclick = () => openAlbum(false);
 $("moreLink").onclick = () => openAlbum(true);
 $("albumToggle").onclick = () => { albumAll = !albumAll; renderAlbum(); saveStep(); };
+// switching between figures and CRIGrams is counted, to see whether players use it
+$("albumView").onclick = e => {
+  const v = e.target.closest("button") && e.target.closest("button").dataset.view;
+  if (!v || v === albumView) return;
+  albumView = v;
+  try { localStorage.setItem(ALBUM_VIEW_KEY, v); } catch (e) { }
+  renderAlbum();
+  track(`album-view/${v}`, "Album view");
+};
 $("albumBack").onclick = () => { renderHome(); showScreen("home"); };
 
 // ---------- together: what all players achieved, from GoatCounter's public counts ----------

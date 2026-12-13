@@ -3340,7 +3340,7 @@ async function showCommunity(p, myTime, myHints) {
       }
     }
     const hTotal = hints.reduce((a, b) => a + (b || 0), 0);
-    if (hTotal >= 3) html += " " + t(79, "<b>{p} %</b> solved it without hints.", { p: Math.round(100 * (hints[0] || 0) / hTotal) });
+    if (hTotal >= 3) html = (tTotal >= 3 ? html.replace(/\.$/, ";") : html) + " " + t(79, "<b>{p} %</b> solved it without hints.", { p: Math.round(100 * (hints[0] || 0) / hTotal) });
     html += " " + t(339, "(These figures grow with every new player.)");
   }
   box.innerHTML = html;

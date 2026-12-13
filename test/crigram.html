@@ -1272,6 +1272,8 @@ nl: {
   341: "De helft van de spelers had <b>{range}</b> nodig.",
   342: "De helft van de spelers had meer dan <b>{n} minuten</b> nodig.",
   343: "De helft van de spelers had meer dan <b>1 minuut</b> nodig.",
+  344: "De helft van de spelers had meer dan <b>{m} min {s} s</b> nodig.",
+  345: "De helft van de spelers had meer dan <b>{s} s</b> nodig.",
 },
 // </texts>
 };
@@ -3341,7 +3343,7 @@ async function showCommunity(p, myTime, myHints) {
     const tTotal = times.reduce((a, b) => a + (b || 0), 0);
     // the median: exact from medians.json (written at every upload by tools/update-medians.py, for puzzles with
     // enough solves), otherwise estimated by linear interpolation inside the time range of the middle player;
-    // shown rounded down, so "half of the players needed more than n minutes" holds for the exact median
+    // shown rounded down, so "half of the players needed more than …" holds for the exact median
     const exact = (await mediansP)[p.id];
     if (cur !== p) return;
     let med = null, range = null;
@@ -3353,7 +3355,14 @@ async function showCommunity(p, myTime, myHints) {
       if (mid === 0 || mid === BUCKETS.length - 1) range = BUCKETS[mid];
       else med = EDGES[mid] + (tTotal / 2 - acc) / times[mid] * (EDGES[mid + 1] - EDGES[mid]);
     }
-    if (med !== null && med < 1) range = BUCKETS[0];
+    // exact median: rounded down to 10 seconds (it is itself interpolated inside a whole minute, so finer would be
+    // false precision); estimate: rounded down to whole minutes
+    const sec = exact ? Math.floor(exact.minutes * 6 + 1e-9) * 10 : 0;
+    if (exact && sec >= 10 && sec % 60) {
+      html += " " + (sec < 60 ? t(345, "Half of the players needed more than <b>{s} s</b>.", { s: sec })
+        : t(344, "Half of the players needed more than <b>{m} min {s} s</b>.", { m: Math.floor(sec / 60), s: sec % 60 }));
+      med = null; range = null;
+    } else if (med !== null && med < 1) range = BUCKETS[0];
     if (range) html += " " + t(341, "Half of the players needed <b>{range}</b>.", { range: bucketText(range) });
     else if (med !== null) {
       const n = Math.floor(med + 1e-9);
@@ -3361,7 +3370,7 @@ async function showCommunity(p, myTime, myHints) {
         : t(342, "Half of the players needed more than <b>{n} minutes</b>.", { n }));
     }
     const hTotal = hints.reduce((a, b) => a + (b || 0), 0);
-    if (hTotal >= 3) html = (range || med !== null ? html.replace(/\.$/, ";") : html) + " " + t(79, "<b>{p} %</b> solved it without hints.", { p: Math.round(100 * (hints[0] || 0) / hTotal) });
+    if (hTotal >= 3) html = (range || med !== null || exact ? html.replace(/\.$/, ";") : html) + " " + t(79, "<b>{p} %</b> solved it without hints.", { p: Math.round(100 * (hints[0] || 0) / hTotal) });
     html += " " + t(339, "(These figures grow with every new player.)");
   }
   box.innerHTML = html;

@@ -261,7 +261,7 @@
   .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .tile { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 8px; text-align: center; }
   .tile b { display: block; font-size: 22px; line-height: 1.2; }
-  .tile small { color: var(--muted); font-size: 12px; }
+  .tile small { display: block; color: var(--muted); font-size: 12px; line-height: 1.3; }
   /* how your times compare with other players: fast on the left, the tick in the middle is half of the players */
   .tile .vs { display: block; margin-top: 4px; }
   .tile .vs .track { position: relative; display: block; height: 8px; }
@@ -1281,9 +1281,9 @@ nl: {
   343: "De helft van de spelers had meer dan <b>1 minuut</b> nodig.",
   344: "De helft van de spelers had meer dan <b>{m} min {s} s</b> nodig.",
   345: "De helft van de spelers had meer dan <b>{s} s</b> nodig.",
-  346: "totale tijd",
+  346: "totale puzzeltijd",
   347: "{p} % van de spelers had meer tijd nodig dan jij",
-  348: "Het lijntje onder je mediane tijd vergelijkt elke tijd met alle spelers die dezelfde puzzel oplosten (puzzels met minstens {n} oplossingen), gemiddeld over je puzzels. Het streepje in het midden is de helft van de spelers.",
+  348: "Het lijntje onder je mediane tijd vergelijkt elke tijd met alle spelers die dezelfde puzzel oplosten, gemiddeld over je puzzels. Het streepje in het midden is de helft van de spelers.",
   349: "sneller",
   350: "trager",
 },
@@ -3328,14 +3328,14 @@ async function gcCount(path) {
   return 0;
 }
 // exact medians per puzzle (see tools/update-medians.py); read at most once an hour, {} when missing
-let mediansCache = null, mediansAt = 0, mediansMin = 50;
+let mediansCache = null, mediansAt = 0;
 async function loadMedians() {
   if (mediansCache && Date.now() - mediansAt < 3600e3) return mediansCache;
   try {
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 5000);
     const r = await fetch("medians.json", { cache: "no-cache", signal: ctl.signal });
     clearTimeout(timer);
-    if (r.ok) { const j = await r.json(); mediansCache = j.medians || {}; mediansMin = j.minSolves || mediansMin; mediansAt = Date.now(); }
+    if (r.ok) { mediansCache = (await r.json()).medians || {}; mediansAt = Date.now(); }
   } catch (e) { }
   return mediansCache || {};
 }
@@ -3430,7 +3430,7 @@ function statsHtml() {
       ${tile(`${solvedIds.length}/${puzzles.length}`, t(104, "solved"))}
       ${tile(recs.length ? Math.round(100 * noHints / recs.length) + " %" : "–", t(105, "without hints"))}
       ${tile(times.length ? fmtTime(median) : "–", t(106, "median time"), vsHtml)}
-      ${tile(times.length ? fmtTotal(total) : "–", t(346, "total time"))}
+      ${tile(times.length ? fmtTotal(total) : "–", t(346, "total puzzle time"))}
       ${tile(st.current, st.current === 1 ? t(108, "week streak") : t(109, "weeks streak"))}
       ${tile(st.longest, t(110, "longest streak"))}
     </div>
@@ -3456,7 +3456,7 @@ function fasterShare(ids) {
 const fmtTotal = s => s < 3600 ? fmtTime(s) : `${Math.floor(s / 3600)} h ${String(Math.floor(s % 3600 / 60)).padStart(2, "0")}`;
 const albumNote = () => t(113, "Times and hints are from your first solve. A new puzzle appears every Monday at 06:00 (Brussels time{local}), or occasionally on special dates. Your streak counts the weeks in a row in which you solved the Monday puzzle before the next one came out. Special puzzles and the puzzles from the launch week don't count.", { local: localTimeSuffix() })
   + (fasterShare(puzzles.filter(p => stats[p.id]).map(p => p.id)) === null ? ""
-    : " " + t(348, "The line under your median time compares each of your times with all players who solved the same puzzle (puzzles with at least {n} solves), averaged over your puzzles. The tick in the middle is half of the players.", { n: mediansMin }));
+    : " " + t(348, "The line under your median time compares each of your times with all players who solved the same puzzle, averaged over your puzzles. The tick in the middle is half of the players."));
 
 // ---------- the research album: the figures a player has uncovered ----------
 function isSolvedP(p) { return !!(progress[p.id] && progress[p.id].solved); }   // a declaration, so renderHome can use it at any time

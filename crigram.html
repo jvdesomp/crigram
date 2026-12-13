@@ -1036,7 +1036,6 @@ nl: {
   74: "Al door {n} spelers opgelost: je bent een van de eersten!",
   75: "Je bent een van de allereerste spelers die deze puzzel oplost!",
   76: "Opgelost door <b>{n}</b> spelers.",
-  78: "Een doorsnee speler had <b>{range}</b> nodig.",
   79: "<b>{p} %</b> loste hem op zonder hints.",
   81: "minder dan een minuut",
   82: "1 tot 2 minuten",
@@ -1269,9 +1268,10 @@ nl: {
   334: "Later opgeloste puzzels zitten er niet in. Zo voeg je hem toe op een ander toestel of in de app: open CRIGram, tik onderaan op Voortgang overzetten of bewaren en plak dit hele bericht.",
   335: "Reageert de app niet de eerste keer dat je hem opent? Sluit hem en open hem opnieuw.",
   336: "Alle {n} puzzels staan in je album (nog {open} op te lossen) ›",
-  337: "Een doorsnee speler had <b>ongeveer {n} minuten</b> nodig.",
-  338: "Een doorsnee speler had <b>ongeveer 1 minuut</b> nodig.",
   339: "(Deze cijfers groeien mee met elke nieuwe speler.)",
+  341: "De helft van de spelers had <b>{range}</b> nodig.",
+  342: "De helft van de spelers had meer dan <b>{n} minuten</b> nodig.",
+  343: "De helft van de spelers had meer dan <b>1 minuut</b> nodig.",
 },
 // </texts>
 };
@@ -3308,6 +3308,18 @@ async function gcCount(path) {
   }
   return 0;
 }
+// exact medians per puzzle (see tools/update-medians.py); read at most once an hour, {} when missing
+let mediansCache = null, mediansAt = 0;
+async function loadMedians() {
+  if (mediansCache && Date.now() - mediansAt < 3600e3) return mediansCache;
+  try {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 5000);
+    const r = await fetch("medians.json", { cache: "no-cache", signal: ctl.signal });
+    clearTimeout(timer);
+    if (r.ok) { mediansCache = (await r.json()).medians || {}; mediansAt = Date.now(); }
+  } catch (e) { }
+  return mediansCache || {};
+}
 async function showCommunity(p, myTime, myHints) {
   const box = $("community");
   if (!CONFIG.goatcounter || !/^https?:/.test(location.protocol)) return;
@@ -3319,6 +3331,7 @@ async function showCommunity(p, myTime, myHints) {
       : solved ? t(74, "Solved by {n} players so far: you're one of the first!", { n: solved })
       : t(75, "You're one of the very first players to solve this one!");
   } else {
+    const mediansP = loadMedians();
     const [times, hints] = await Promise.all([
       Promise.all(BUCKETS.map(b => gcCount(`solved/${p.id}/time-${b[0]}`))),
       Promise.all(["0", "1", "2-or-more"].map(h => gcCount(`solved/${p.id}/hints-${h}`))),
@@ -3326,21 +3339,29 @@ async function showCommunity(p, myTime, myHints) {
     if (cur !== p) return;
     html += t(76, "Solved by <b>{n}</b> players.", { n: fmtNum(solved) });
     const tTotal = times.reduce((a, b) => a + (b || 0), 0);
-    if (tTotal >= 3) {
-      // estimated median: linear interpolation inside the time range that holds the middle player (grouped median);
-      // the counts only exist per range, so the result is rounded to whole minutes
+    // the median: exact from medians.json (written at every upload by tools/update-medians.py, for puzzles with
+    // enough solves), otherwise estimated by linear interpolation inside the time range of the middle player;
+    // shown rounded down, so "half of the players needed more than n minutes" holds for the exact median
+    const exact = (await mediansP)[p.id];
+    if (cur !== p) return;
+    let med = null, range = null;
+    if (exact) med = exact.minutes;
+    else if (tTotal >= 3) {
       const EDGES = [0, 1, 2, 5, 10, 20];
       let acc = 0, mid = 0;
       for (let i = 0; i < times.length; i++) { if (acc + (times[i] || 0) >= tTotal / 2) { mid = i; break; } acc += times[i] || 0; }
-      if (mid === 0 || mid === BUCKETS.length - 1) html += " " + t(78, "A typical player needed <b>{range}</b>.", { range: bucketText(BUCKETS[mid]) });
-      else {
-        const m = Math.round(EDGES[mid] + (tTotal / 2 - acc) / times[mid] * (EDGES[mid + 1] - EDGES[mid]));
-        html += " " + (m <= 1 ? t(338, "A typical player needed <b>about 1 minute</b>.")
-          : t(337, "A typical player needed <b>about {n} minutes</b>.", { n: m }));
-      }
+      if (mid === 0 || mid === BUCKETS.length - 1) range = BUCKETS[mid];
+      else med = EDGES[mid] + (tTotal / 2 - acc) / times[mid] * (EDGES[mid + 1] - EDGES[mid]);
+    }
+    if (med !== null && med < 1) range = BUCKETS[0];
+    if (range) html += " " + t(341, "Half of the players needed <b>{range}</b>.", { range: bucketText(range) });
+    else if (med !== null) {
+      const n = Math.floor(med + 1e-9);
+      html += " " + (n === 1 ? t(343, "Half of the players needed more than <b>1 minute</b>.")
+        : t(342, "Half of the players needed more than <b>{n} minutes</b>.", { n }));
     }
     const hTotal = hints.reduce((a, b) => a + (b || 0), 0);
-    if (hTotal >= 3) html = (tTotal >= 3 ? html.replace(/\.$/, ";") : html) + " " + t(79, "<b>{p} %</b> solved it without hints.", { p: Math.round(100 * (hints[0] || 0) / hTotal) });
+    if (hTotal >= 3) html = (range || med !== null ? html.replace(/\.$/, ";") : html) + " " + t(79, "<b>{p} %</b> solved it without hints.", { p: Math.round(100 * (hints[0] || 0) / hTotal) });
     html += " " + t(339, "(These figures grow with every new player.)");
   }
   box.innerHTML = html;

@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-13T15:13+01:00",
+ "updated": "2026-12-13T20:57+01:00",
  "minSolves": 50,
  "medians": {
   "p11ljjtz": {
@@ -27,8 +27,8 @@
    "solves": 82
   },
   "p8r67e3": {
-   "minutes": 6.06,
-   "solves": 91
+   "minutes": 6.12,
+   "solves": 92
   },
   "p99lmca": {
    "minutes": 5.34,
@@ -39,16 +39,16 @@
    "solves": 151
   },
   "pn1vqy2": {
-   "minutes": 10.86,
-   "solves": 116
+   "minutes": 10.93,
+   "solves": 117
   },
   "pvacx9": {
    "minutes": 10.5,
    "solves": 130
   },
   "pw5zw2k": {
-   "minutes": 10.5,
-   "solves": 76
+   "minutes": 10.46,
+   "solves": 77
   }
  }
 }

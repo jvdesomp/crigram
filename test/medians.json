@@ -1,0 +1,54 @@
+{
+ "updated": "2026-12-13T14:55+01:00",
+ "minSolves": 50,
+ "medians": {
+  "p11ljjtz": {
+   "minutes": 6.9,
+   "solves": 187
+  },
+  "p1acwx1r": {
+   "minutes": 3.1,
+   "solves": 268
+  },
+  "p1enp2l1": {
+   "minutes": 9.3,
+   "solves": 78
+  },
+  "p1opkgl7": {
+   "minutes": 2.6,
+   "solves": 117
+  },
+  "p1qwju8e": {
+   "minutes": 3.3,
+   "solves": 90
+  },
+  "p7lo3on": {
+   "minutes": 6.2,
+   "solves": 82
+  },
+  "p8r67e3": {
+   "minutes": 6.1,
+   "solves": 91
+  },
+  "p99lmca": {
+   "minutes": 5.3,
+   "solves": 145
+  },
+  "pgfqeum": {
+   "minutes": 4.9,
+   "solves": 151
+  },
+  "pn1vqy2": {
+   "minutes": 10.9,
+   "solves": 116
+  },
+  "pvacx9": {
+   "minutes": 10.5,
+   "solves": 130
+  },
+  "pw5zw2k": {
+   "minutes": 10.5,
+   "solves": 76
+  }
+ }
+}

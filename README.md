@@ -29,7 +29,7 @@ CRIGram speaks English and Dutch. It follows the language of your browser (on a 
 
 The CRIGram maker solves every puzzle the way a person would: line by line, each time picking the easiest line that still reveals a new cell, just like the hint bulb. Along that path it counts the different steps a player has to work out and the steps where even the easiest line still leaves several possibilities. Each of these counts for a number of minutes, fitted on the real solve times of CRIGram players.
 
-How close is it? On 13 December 2026, 12 puzzles had been solved at least 50 times. For those, the estimate differed on average 0.6 minutes from the median time of the players (the time that half of them needed), and at most 1.3 minutes; ten of the 12 were within 1 minute. Because the model was fitted on these same puzzles, we also estimated each puzzle from the other 11 only: the average difference was then 0.7 minutes.
+How close is it? On 13 December 2026, 12 puzzles had been solved at least 50 times, and their median times (the time that half of the players needed) ranged from 2.6 to 10.9 minutes. For those puzzles, the estimate differed on average 0.6 minutes from the median time, and at most 1.3 minutes; ten of the 12 were within 1 minute. Because the model was fitted on these same puzzles, we also estimated each puzzle from the other 11 only: the average difference was then 0.7 minutes.
 
 The estimate gives the stars: ★☆☆☆ easy (less than 5 minutes), ★★☆☆ medium (5 to 10 minutes), ★★★☆ hard (10 to 20 minutes) and ★★★★ expert (more than 20 minutes). Once a puzzle has been solved 50 times, the result page shows the real time of the players instead of the estimate, and every new puzzle helps to refine the model.
 

@@ -156,6 +156,11 @@
   .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
   .links { display: flex; gap: 4px 16px; justify-content: center; margin: 22px 0 8px; flex-wrap: wrap; }
   .link { background: none; border: 0; color: var(--blue); padding: 4px; font-size: 14px; text-decoration: none; }
+  .social { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+  .social span { margin-right: 4px; }
+  .social a { display: inline-flex; padding: 6px; border-radius: 8px; color: var(--muted); }
+  .social a:hover, .social a:focus-visible { color: var(--blue); }
+  .social svg { width: 22px; height: 22px; }
   a.btn { display: inline-block; text-decoration: none; text-align: center; color: var(--ink); }
   a.btn.primary { color: #fff; }
   .feedback-card { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: space-between; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-top: 18px; font-size: 14px; }
@@ -360,6 +365,12 @@
       <button class="link" id="installBtn" hidden data-t="29">Install app</button>
       <!-- only for opening the game as a local file on a computer, when testing -->
       <button class="link" id="loadBtn" hidden>Load puzzle file</button>
+    </div>
+    <!-- links to CRIGram on social media (CONFIG.instagramUrl, CONFIG.facebookUrl); the row stays hidden without either -->
+    <div class="social" id="social" hidden>
+      <span data-t="354">Follow us</span>
+      <a id="instagramLink" href="#" target="_blank" rel="noopener" hidden aria-label="CRIGram on Instagram" data-ta="355"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="0.6" fill="currentColor"/></svg></a>
+      <a id="facebookLink" href="#" target="_blank" rel="noopener" hidden aria-label="CRIGram on Facebook" data-ta="356"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8H14a2.5 2.5 0 0 0-2.5 2.5V21M8.5 13.5h6"/></svg></a>
     </div>
     <input type="file" id="fileInput" accept=".json,application/json" hidden>
   </div>
@@ -961,6 +972,9 @@ const CONFIG = {
   // shareUrl: the address in share texts, the share card and calendar links; it forwards to this site and keeps ?p=
   // (only with www.). Empty, on the test site or opened as a file = this folder's own address
   shareUrl: "https://www.crig.ugent.be/crigram",
+  // instagramUrl, facebookUrl: CRIGram's own accounts, shown as icons under the links on the home screen; empty = no icon
+  instagramUrl: "https://www.instagram.com/crig.ram/",
+  facebookUrl: "",
 };
 
 // ---------- languages ----------
@@ -1298,6 +1312,9 @@ nl: {
   351: "Figuren",
   352: "CRIGrams",
   353: "Toon in het album",
+  354: "Volg ons",
+  355: "CRIGram op Instagram",
+  356: "CRIGram op Facebook",
 },
 // </texts>
 };
@@ -3732,6 +3749,12 @@ if (CONFIG.feedbackUrl) { $("feedbackLink").href = feedbackUrl(); $("feedbackLin
 $("feedbackLink").addEventListener("click", () => track("feedback", "Feedback form opened"));
 if (CONFIG.donateUrl) { $("donateLink").href = donateUrl(); $("donateCard").hidden = false; }
 $("donateLink").addEventListener("click", () => { track("donate", "Donate button clicked (home)"); nudgeNote("donated"); });
+for (const [id, url, path, title] of [["instagramLink", CONFIG.instagramUrl, "follow-instagram", "Instagram link clicked"],
+                                      ["facebookLink", CONFIG.facebookUrl, "follow-facebook", "Facebook link clicked"]]) {
+  if (!url) continue;
+  $(id).href = url; $(id).hidden = false; $("social").hidden = false;
+  $(id).addEventListener("click", () => track(path, title));
+}
 
 // ---------- moving progress: a code with this device's progress ----------
 // Progress lives in this browser only. An installed app on an iPhone, iPad or in a Mac Dock starts with its own,

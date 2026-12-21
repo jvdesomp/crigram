@@ -3940,7 +3940,8 @@ const NUDGE_KEY = "crigram.nudge" + KEY_SUFFIX;
 const NUDGE_FIRST = 3, NUDGE_EVERY = 4, NUDGE_GAP = 7 * 864e5, NUDGE_DONATED = 180 * 864e5, NUDGE_LATER = 3;
 const NUDGE_MILESTONES = [10, 25, 50, 100, 150, 200, 250, 300];
 // due: "habit" or "donate" while waiting for the home screen; next: solves for the next habit sheet; last: shown at;
-// later: "Not now" in a row; milestone: the last milestone passed when a sheet was shown; installTried,
+// later: "Not now" in a row; asked: the last milestone the donate sheet was shown for (until 21 Dec 2026 this was
+// "milestone", which the install and reminder sheets used up too, so most players missed the one at 10); installTried,
 // reminderAdded, donated: when the player did that (anywhere in the game)
 let nudge = readJSON(NUDGE_KEY, {});
 let nudgeOpen = null;   // { kind } while the sheet is open and nothing was chosen yet
@@ -3957,7 +3958,7 @@ function nudgeCheck() {
   const n = nudgeSolved(), now = Date.now();
   if (nudge.last && now - nudge.last < NUDGE_GAP) return;
   if (nudgeHabit()) { if (n >= (nudge.next || NUDGE_FIRST)) nudge.due = "habit"; }
-  else if (CONFIG.donateUrl && nudgeMilestone(n) > (nudge.milestone || 0)
+  else if (CONFIG.donateUrl && nudgeMilestone(n) > (nudge.asked || 0)
     && !(nudge.donated && now - nudge.donated < NUDGE_DONATED)) nudge.due = "donate";
   nudgeSave();
 }
@@ -3984,8 +3985,8 @@ function nudgeShow() {
   $("nudgeDonateBox").hidden = habit;
   if (CONFIG.donateUrl) $("nudgeDonateLink").href = $("nudgeDonateBtn").href = donateUrl();
   nudge.last = now;
-  nudge.milestone = Math.max(nudge.milestone || 0, nudgeMilestone(n));
   if (habit) nudge.next = n + NUDGE_EVERY;
+  else nudge.asked = nudgeMilestone(n);
   nudgeSave();
   nudgeOpen = { kind };
   track(habit ? "nudge/shown" : "nudge/milestone", habit ? "After-solve sheet shown" : "After-solve sheet shown (milestone, donate only)");

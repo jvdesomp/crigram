@@ -1315,6 +1315,8 @@ nl: {
   354: "Volg ons",
   355: "CRIGram op Instagram",
   356: "CRIGram op Facebook",
+  357: "De oplossing",
+  358: "Op papier opgelost? Goed gedaan! Je kunt deze en andere puzzels ook online spelen.",
 },
 // </texts>
 };
@@ -1381,15 +1383,20 @@ const IS_TEST = /(\/test|-test)\/$/.test(SITE_DIR);
 const KEY_SUFFIX = IS_TEST ? "@test" : "";
 // a link to one puzzle, …/crigram/?p=<game code>, shared by a player or sent by the authors of the paper;
 // the code is taken out of the address right away, so a reload starts at home and GoatCounter counts the page as usual
-const LINKED = (() => {
+const takeCode = name => {
   try {
-    const u = new URL(location.href), code = u.searchParams.get("p");
+    const u = new URL(location.href), code = u.searchParams.get(name);
     if (!code) return null;
-    u.searchParams.delete("p");
+    u.searchParams.delete(name);
     history.replaceState(null, "", u.pathname + u.search + u.hash);
     return code;
   } catch (e) { return null; }
-})();
+};
+const LINKED = takeCode("p");
+// …/crigram/?s=<game code> shows the solution right away: the QR code next to a puzzle printed on paper.
+// Looking is not solving: nothing is saved on the device and nothing counts as solved
+const SOLUTION = takeCode("s");
+let linkWaiting = false;   // the linked puzzle is not in the saved copy of crigram.json: try again after the update
 let linkTarget = null;   // the linked puzzle, opened after the practice puzzle
 let playedSent = false;  // the "played" event goes once per visit
 const PUZZLES_KEY = "crigram.puzzles" + KEY_SUFFIX, PROGRESS_KEY = "crigram.progress" + KEY_SUFFIX;
@@ -1982,7 +1989,7 @@ async function checkForUpdates() {
     if (sig === dataSig) return;
     dataSig = sig;
     if (cur) pendingData = JSON.parse(text);
-    else setPuzzles(JSON.parse(text), false);
+    else if (setPuzzles(JSON.parse(text), false) && linkWaiting) openFromLink();
   } catch (e) { /* offline: keep what we have */ }
 }
 function applyPendingUpdates() {
@@ -2051,11 +2058,17 @@ function showSoon(p, ts) {
 }
 // newcomers who arrive through a puzzle link may warm up with the practice puzzle first
 function openFromLink() {
-  const p = LINKED && allPuzzles.find(q => q.id === LINKED);
+  const code = SOLUTION || LINKED, p = code && allPuzzles.find(q => q.id === code);
+  linkWaiting = !!code && !p;
   if (!p) return;
-  if (p.practice) { openPuzzle(-1); return; }
+  if (p.practice) { openPuzzle(-1, !!SOLUTION); return; }
   const i = puzzles.indexOf(p);
   if (i < 0) { const t = releaseTime(p); if (t) showSoon(p, t); return; }   // not out yet
+  if (SOLUTION) {
+    track(`solution/${p.id}`, `Solution of puzzle ${i + 1} opened from a link`);
+    openPuzzle(i, true);
+    return;
+  }
   track("linked", "Arrived through a puzzle link");
   track(`linked/${p.id}`, `Puzzle ${i + 1} opened from a link`);
   if (!isNewcomer()) { openPuzzle(i); return; }
@@ -2104,6 +2117,7 @@ let mode = 1;            // 1 fill, 2 cross
 let elapsed = 0, startedAt = 0, timerId = 0, lastAct = 0;
 const IDLE_MS = 60000;   // a pause between two moves counts for at most one minute
 let solved = false;
+let peek = false;        // the solution is only shown (?s=…), not solved by this player: never saved or counted
 let layout = null;
 let focusCell = -1;
 let flash = null;        // { cells: Set, color, until }
@@ -2111,12 +2125,13 @@ let fx = null;           // the effect after solving that is running now: { p, t
 let revealAlpha = 0;
 let revealImg = null;
 
-function openPuzzle(i) {
+function openPuzzle(i, showSolution) {
   board.style.transition = "none"; board.style.transform = "";   // never start with a grid left turned
   const base = i < 0 ? practice : puzzles[i];
   if (!base) return;
   const prog = progress[base.id] || {};
-  solved = !!prog.solved;
+  peek = !!showSolution && !prog.solved;
+  solved = peek || !!prog.solved;
   cur = !solved && base.play ? base.play : base; curIndex = i;
   cells = new Uint8Array(cur.width * cur.height);
   // progress saved in another orientation (the maker changed it) would not fit: start that puzzle again
@@ -2189,7 +2204,7 @@ function updateMeta() {
   $("pMeta").innerHTML = sizeStars(cur);
 }
 function persist() {
-  if (!cur) return;
+  if (!cur || peek) return;
   const prev = progress[cur.id] || {};
   progress[cur.id] = { ...prev, cells: Array.from(cells).join(""), time: Math.round(currentTime()), solved, o: cur.isTurned ? cur.orientation : "none" };
   saveProgress();
@@ -2555,7 +2570,7 @@ $("restartBtn").onclick = () => {
   if (!cur) return;
   if (!confirm(t(37, "Restart this puzzle?"))) return;
   closeTip(); tipCounted = -1;
-  cells.fill(0); undoStack = []; solved = false; elapsed = 0; startedAt = 0; revealAlpha = 0;
+  cells.fill(0); undoStack = []; solved = false; peek = false; elapsed = 0; startedAt = 0; revealAlpha = 0;
   progress[cur.id] = { cells: Array.from(cells).join(""), time: 0, solved: false, hints: 0 };
   saveProgress();
   $("pTitle").textContent = puzzleLabel();
@@ -3211,14 +3226,17 @@ function showWin(revisit) {
   const research = isFree ? aboutHtml(s) : researchHtml(s);
   $("story").innerHTML = `
     <div class="${pairClass}">
-      <figure><button class="pixbtn" id="winGrid" aria-label="${t(70, "View the grid")}"><img class="pix" src="${crigramImage(cur)}" alt="${t(71, "The solved CRIGram")}"></button><figcaption>${t(51, "Your CRIGram")}</figcaption></figure>
+      <figure><button class="pixbtn" id="winGrid" aria-label="${t(70, "View the grid")}"><img class="pix" src="${crigramImage(cur)}" alt="${t(71, "The solved CRIGram")}"></button><figcaption>${peek ? t(71, "The solved CRIGram") : t(51, "Your CRIGram")}</figcaption></figure>
       ${cur.image ? `<figure><img src="${cur.image}" alt="${isFree ? t(53, "The original image") : t(72, "The detail of the original figure")}"><figcaption>${isFree ? t(53, "The original image") : t(52, "The original figure")}</figcaption></figure>` : ""}
     </div>
     ${!isPractice() && MILESTONES.includes(curIndex + 1) ? `<div class="milestone-line">${t(168, "🎉 Our {n}th puzzle", { n: curIndex + 1 })}</div>` : ""}
     <h2 style="margin-top:14px">${escapeHtml(layTitle || title)}</h2>
     <div class="summary">${paragraphs(ptext(cur, "laySummary") || cur.description)}</div>
     ${isFree ? research : research ? `<section class="box"><div class="box-title">${t(55, "The research")}</div>${research}</section>` : ""}
-    <section class="box">
+    ${peek ? `<section class="box">
+      <div class="box-title">${t(357, "The solution")}</div>
+      <p>${t(358, "Solved it on paper? Well done! You can also play this and other puzzles online.")}</p>
+    </section>` : `<section class="box">
       <div class="box-title">${t(61, "Your result")}</div>
       <div class="result-row">
         <span class="solved">${hints === 0 ? t(62, "✓ Solved in {time} · no hints", { time: fmtTime(prog.time || 0) })
@@ -3227,12 +3245,12 @@ function showWin(revisit) {
         ${isPractice() ? "" : `<button class="btn slim" id="shareBtn">${t(290, "Share this puzzle")}</button>`}
       </div>
       <div class="community-line" id="community" hidden></div>
-    </section>
-    ${next >= 0 ? (isPractice() ? `<button class="btn primary wide" id="winNext">${t(66, "Next puzzle")}</button>` : "")
-      : `<p class="done-note">${nextRelease && !IS_TEST ? t(68, "You've solved all puzzles. The next one arrives {date}.", { date: whenText(nextRelease).abs }) : t(67, "You've solved all puzzles.")}</p>`}
+    </section>`}
+    ${next >= 0 ? (isPractice() || peek ? `<button class="btn primary wide" id="winNext">${t(66, "Next puzzle")}</button>` : "")
+      : peek ? "" : `<p class="done-note">${nextRelease && !IS_TEST ? t(68, "You've solved all puzzles. The next one arrives {date}.", { date: whenText(nextRelease).abs }) : t(67, "You've solved all puzzles.")}</p>`}
     ${CONFIG.donateUrl && !isPractice() ? `<section class="box donate-box"><p>${t(24, "The puzzle is free, but cancer research is expensive. If you enjoy playing CRIGram, please consider supporting our research (tax deductible in Belgium).")}</p><a class="btn donate" id="winDonate" href="${escapeHtml(donateUrl())}" target="_blank" rel="noopener">${t(25, "♥ Donate")}</a></section>` : ""}
     <nav class="footer-links">
-      ${next >= 0 && !isPractice() ? `<button class="link" id="winNext">${t(66, "Next puzzle")} →</button>` : ""}
+      ${next >= 0 && !isPractice() && !peek ? `<button class="link" id="winNext">${t(66, "Next puzzle")} →</button>` : ""}
       <button class="link" id="reminderLink2">${t(28, "Weekly reminder")}</button>
       ${$("installBtn").hidden ? "" : `<button class="link" id="installLink2">${t(29, "Install app")}</button>`}
       ${CONFIG.feedbackUrl ? `<a class="link" href="${escapeHtml(feedbackUrl())}" target="_blank" rel="noopener">${t(23, "Feedback")}</a>` : ""}
@@ -3243,7 +3261,7 @@ function showWin(revisit) {
   if ($("winDonate")) $("winDonate").addEventListener("click", () => { track("donate", "Donate button clicked (result page)"); nudgeNote("donated"); });
   if ($("installLink2")) $("installLink2").onclick = startInstall;
   // the share image is prepared right away, so the share menu opens instantly on tap
-  if (!isPractice()) {
+  if (!isPractice() && !peek) {
     const shareInfo = { n: curIndex + 1, time: prog.time || 0, hints, p: cur, file: null };
     shareInfo.ready = makeShareCard(shareInfo).then(file => (shareInfo.file = file));
     $("shareBtn").onclick = () => shareResult(shareInfo);

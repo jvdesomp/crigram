@@ -1402,6 +1402,9 @@ let playedSent = false;  // the "played" event goes once per visit
 const PUZZLES_KEY = "crigram.puzzles" + KEY_SUFFIX, PROGRESS_KEY = "crigram.progress" + KEY_SUFFIX;
 function readJSON(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (e) { return fallback; } }
 function writeJSON(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); return true; } catch (e) { return false; } }
+// exact medians per puzzle (medians.json, see loadMedians); the last copy is kept, so the stars are right from the first draw
+const MEDIANS_KEY = "crigram.medians" + KEY_SUFFIX;
+let mediansCache = readJSON(MEDIANS_KEY, null), mediansAt = 0;
 
 const OLD_LABEL = { makkelijk: "easy", gemiddeld: "medium", moeilijk: "hard", "zeer moeilijk": "expert" };
 function validPuzzle(p) {
@@ -1572,15 +1575,30 @@ function fmtTime(s) {
   const m = Math.floor(s / 60), r = s % 60;
   return m + ":" + String(r).padStart(2, "0");
 }
+// the level players see: from the median solving time of all players once medians.json has one (from 50 timed solves on),
+// until then from the estimate (p.difficulty)
+function shownLevel(p) {
+  const m = mediansCache && mediansCache[p.id];
+  if (!m || !(m.minutes > 0)) return p.difficulty;
+  const [, label, stars] = DIFFICULTY_LEVELS.find(l => m.minutes < l[0]);
+  return { minutes: m.minutes, label, stars };
+}
 function starText(p) {
   if (p.challenge) return '★★★★<span class="star-challenge">★</span>';
-  const n = p.difficulty && p.difficulty.stars ? p.difficulty.stars : 0;
+  const d = shownLevel(p), n = d && d.stars ? d.stars : 0;
   return n ? "★".repeat(n) + "☆".repeat(4 - n) : "";
 }
 // the stars carry the level (How to play explains them); the level word stays as a tooltip and for screen readers
-const starLabel = p => p.challenge ? t(299, "challenge: much harder than expert") : levelName(p.difficulty);
-const stars = p => (p.challenge || p.difficulty && p.difficulty.label ? `<span title="${starLabel(p)}" aria-label="${starLabel(p)}">${starText(p)}</span>` : starText(p));
+const starLabel = p => p.challenge ? t(299, "challenge: much harder than expert") : levelName(shownLevel(p));
+const stars = p => (p.challenge || p.difficulty && p.difficulty.label ? `<span data-stars="${escapeHtml(p.id)}" title="${starLabel(p)}" aria-label="${starLabel(p)}">${starText(p)}</span>` : starText(p));
 const sizeStars = p => `${p.width} × ${p.height}` + (p.difficulty ? ` · ${stars(p)}` : "");
+// new medians: update the stars that are on the page now (cards, link window, puzzle bar, result page)
+function refreshStars() {
+  document.querySelectorAll("[data-stars]").forEach(el => {
+    const p = allPuzzles.find(q => q.id === el.dataset.stars);
+    if (p) el.outerHTML = stars(p);
+  });
+}
 function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
 // numbers: plain up to 9999, from 10 000 a (no-break) space every three digits, in every language;
 // decimals with the decimal sign of the phone's region (nl-BE, en-BE, fr-FR: comma; en-US, en-GB: point)
@@ -2000,7 +2018,10 @@ function applyPendingUpdates() {
 }
 
 async function init() {
-  if (/^https?:/.test(location.protocol)) pageVersion().then(v => { if (v && !pageTag) pageTag = v.tag; }).catch(() => {});
+  if (/^https?:/.test(location.protocol)) {
+    pageVersion().then(v => { if (v && !pageTag) pageTag = v.tag; }).catch(() => {});
+    loadMedians();   // small, not waited for: the stars follow when it arrives
+  }
   // start at once from the copy the service worker saved last time, then check the network in the background
   // (crigram.json is about half a megabyte: waiting for it on a slow phone connection showed a white screen)
   try {
@@ -2223,7 +2244,7 @@ $("backBtn").onclick = leavePuzzle;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && cur) { pauseTimer(); persist(); }
   if (!document.hidden && allPuzzles.length) { applyRelease(); if (!cur) renderHome(); }
-  if (!document.hidden) { checkForUpdates(); loadTogether(); }
+  if (!document.hidden) { checkForUpdates(); loadTogether(); if (/^https?:/.test(location.protocol)) loadMedians(); }
 });
 
 function setMode(m) {
@@ -3312,7 +3333,7 @@ function makeShareCard(info) {
   x.fillStyle = "#1b2233";
   x.font = `800 96px ${font}`; x.fillText(t(90, "#{n} decoded", { n: info.n }), S / 2, 740);
   // the stars first; the time small, in brackets
-  const d = info.p.difficulty;
+  const d = shownLevel(info.p);
   if (d && d.stars) { x.font = `400 52px ${font}`; x.fillStyle = "#fcb033"; x.fillText("★".repeat(d.stars) + "☆".repeat(4 - d.stars), S / 2, 820); }
   x.font = `400 40px ${font}`; x.fillStyle = "#677086";
   x.fillText(`(${fmtTime(info.time)}, ${hintsText(info.hints)})`, S / 2, 892);
@@ -3379,15 +3400,18 @@ async function gcCount(path) {
   }
   return 0;
 }
-// exact medians per puzzle (see tools/update-medians.py); read at most once an hour, {} when missing
-let mediansCache = null, mediansAt = 0;
+// exact medians per puzzle (see tools/update-medians.py); read at most once an hour, the saved copy or {} when missing
 async function loadMedians() {
   if (mediansCache && Date.now() - mediansAt < 3600e3) return mediansCache;
   try {
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 5000);
     const r = await fetch("medians.json", { cache: "no-cache", signal: ctl.signal });
     clearTimeout(timer);
-    if (r.ok) { mediansCache = (await r.json()).medians || {}; mediansAt = Date.now(); }
+    if (r.ok) {
+      mediansCache = (await r.json()).medians || {}; mediansAt = Date.now();
+      writeJSON(MEDIANS_KEY, mediansCache);
+      refreshStars();
+    }
   } catch (e) { }
   return mediansCache || {};
 }
